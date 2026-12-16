@@ -1,0 +1,3663 @@
+{
+ "clips": [
+  {
+   "sound": "Footstep",
+   "surface": "Stone",
+   "file": "Footstep/stone_fanto_01.wav",
+   "gain": 1.0,
+   "seconds": 0.348,
+   "source": "fantozzis-footsteps-grasssand-stone"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Stone",
+   "file": "Footstep/stone_fanto_02.wav",
+   "gain": 1.0,
+   "seconds": 0.319,
+   "source": "fantozzis-footsteps-grasssand-stone"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Stone",
+   "file": "Footstep/stone_fanto_03.wav",
+   "gain": 1.0,
+   "seconds": 0.32,
+   "source": "fantozzis-footsteps-grasssand-stone"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Stone",
+   "file": "Footstep/stone_fanto_04.wav",
+   "gain": 1.0,
+   "seconds": 0.344,
+   "source": "fantozzis-footsteps-grasssand-stone"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Stone",
+   "file": "Footstep/stone_fanto_05.wav",
+   "gain": 1.0,
+   "seconds": 0.315,
+   "source": "fantozzis-footsteps-grasssand-stone"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Stone",
+   "file": "Footstep/stone_fanto_06.wav",
+   "gain": 1.0,
+   "seconds": 0.337,
+   "source": "fantozzis-footsteps-grasssand-stone"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Stone",
+   "file": "Footstep/stone_kdd_01.wav",
+   "gain": 1.0,
+   "seconds": 0.312,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Stone",
+   "file": "Footstep/stone_kdd_02.wav",
+   "gain": 1.0,
+   "seconds": 0.293,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Stone",
+   "file": "Footstep/stone_kdd_03.wav",
+   "gain": 1.0,
+   "seconds": 0.274,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Wood",
+   "file": "Footstep/wood_kdd_01.wav",
+   "gain": 1.0,
+   "seconds": 0.265,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Wood",
+   "file": "Footstep/wood_kdd_02.wav",
+   "gain": 1.0,
+   "seconds": 0.244,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Wood",
+   "file": "Footstep/wood_kdd_03.wav",
+   "gain": 1.0,
+   "seconds": 0.222,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Wood",
+   "file": "Footstep/wood_kdd_04.wav",
+   "gain": 1.0,
+   "seconds": 0.264,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Wood",
+   "file": "Footstep/wood_kdd_05.wav",
+   "gain": 1.0,
+   "seconds": 0.244,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Wood",
+   "file": "Footstep/wood_kdd_06.wav",
+   "gain": 1.0,
+   "seconds": 0.222,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Wood",
+   "file": "Footstep/wood_kdd_07.wav",
+   "gain": 1.0,
+   "seconds": 0.346,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Wood",
+   "file": "Footstep/wood_kdd_08.wav",
+   "gain": 1.0,
+   "seconds": 0.318,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Wood",
+   "file": "Footstep/wood_kdd_09.wav",
+   "gain": 1.0,
+   "seconds": 0.289,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Wood",
+   "file": "Footstep/wood_floor_01.wav",
+   "gain": 1.0,
+   "seconds": 0.512,
+   "source": "steps-in-wood-floor"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Metal",
+   "file": "Footstep/metal_mc_01.wav",
+   "gain": 1.0,
+   "seconds": 0.128,
+   "source": "metal-footsteps-on-concrete"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Metal",
+   "file": "Footstep/metal_mc_02.wav",
+   "gain": 1.0,
+   "seconds": 0.099,
+   "source": "metal-footsteps-on-concrete"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Metal",
+   "file": "Footstep/metal_mc_03.wav",
+   "gain": 1.0,
+   "seconds": 0.081,
+   "source": "metal-footsteps-on-concrete"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Metal",
+   "file": "Footstep/metal_mc_04.wav",
+   "gain": 1.0,
+   "seconds": 0.133,
+   "source": "metal-footsteps-on-concrete"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Metal",
+   "file": "Footstep/metal_mc_05.wav",
+   "gain": 1.0,
+   "seconds": 0.129,
+   "source": "metal-footsteps-on-concrete"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Metal",
+   "file": "Footstep/metal_mc_06.wav",
+   "gain": 1.0,
+   "seconds": 0.121,
+   "source": "metal-footsteps-on-concrete"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Metal",
+   "file": "Footstep/metal_mc_07.wav",
+   "gain": 1.0,
+   "seconds": 0.11,
+   "source": "metal-footsteps-on-concrete"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Metal",
+   "file": "Footstep/metal_mc_08.wav",
+   "gain": 1.0,
+   "seconds": 0.117,
+   "source": "metal-footsteps-on-concrete"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Metal",
+   "file": "Footstep/metal_mc_09.wav",
+   "gain": 1.0,
+   "seconds": 0.161,
+   "source": "metal-footsteps-on-concrete"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Metal",
+   "file": "Footstep/metal_mc_10.wav",
+   "gain": 1.0,
+   "seconds": 0.123,
+   "source": "metal-footsteps-on-concrete"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Metal",
+   "file": "Footstep/metal_mc_11.wav",
+   "gain": 1.0,
+   "seconds": 0.142,
+   "source": "metal-footsteps-on-concrete"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Metal",
+   "file": "Footstep/metal_mc_12.wav",
+   "gain": 1.0,
+   "seconds": 0.124,
+   "source": "metal-footsteps-on-concrete"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Gravel",
+   "file": "Footstep/gravel_kdd_01.wav",
+   "gain": 1.0,
+   "seconds": 0.484,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Gravel",
+   "file": "Footstep/gravel_kdd_02.wav",
+   "gain": 1.0,
+   "seconds": 0.45,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Gravel",
+   "file": "Footstep/gravel_kdd_03.wav",
+   "gain": 1.0,
+   "seconds": 0.417,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Sand",
+   "file": "Footstep/sand_fanto_01.wav",
+   "gain": 1.0,
+   "seconds": 0.425,
+   "source": "fantozzis-footsteps-grasssand-stone"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Sand",
+   "file": "Footstep/sand_fanto_02.wav",
+   "gain": 1.0,
+   "seconds": 0.314,
+   "source": "fantozzis-footsteps-grasssand-stone"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Sand",
+   "file": "Footstep/sand_fanto_03.wav",
+   "gain": 1.0,
+   "seconds": 0.3,
+   "source": "fantozzis-footsteps-grasssand-stone"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Sand",
+   "file": "Footstep/sand_fanto_04.wav",
+   "gain": 1.0,
+   "seconds": 0.399,
+   "source": "fantozzis-footsteps-grasssand-stone"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Sand",
+   "file": "Footstep/sand_fanto_05.wav",
+   "gain": 1.0,
+   "seconds": 0.322,
+   "source": "fantozzis-footsteps-grasssand-stone"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Sand",
+   "file": "Footstep/sand_fanto_06.wav",
+   "gain": 1.0,
+   "seconds": 0.329,
+   "source": "fantozzis-footsteps-grasssand-stone"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Sand",
+   "file": "Footstep/sand_seq_01.wav",
+   "gain": 1.0,
+   "seconds": 0.512,
+   "source": "water-splash-and-sand-footsteps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Sand",
+   "file": "Footstep/sand_seq_02.wav",
+   "gain": 1.0,
+   "seconds": 0.512,
+   "source": "water-splash-and-sand-footsteps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Sand",
+   "file": "Footstep/sand_seq_03.wav",
+   "gain": 1.0,
+   "seconds": 0.512,
+   "source": "water-splash-and-sand-footsteps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Sand",
+   "file": "Footstep/sand_seq_04.wav",
+   "gain": 1.0,
+   "seconds": 0.512,
+   "source": "water-splash-and-sand-footsteps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Sand",
+   "file": "Footstep/sand_seq_05.wav",
+   "gain": 1.0,
+   "seconds": 0.512,
+   "source": "water-splash-and-sand-footsteps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Sand",
+   "file": "Footstep/sand_seq_06.wav",
+   "gain": 1.0,
+   "seconds": 0.512,
+   "source": "water-splash-and-sand-footsteps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Sand",
+   "file": "Footstep/sand_seq_07.wav",
+   "gain": 1.0,
+   "seconds": 0.512,
+   "source": "water-splash-and-sand-footsteps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Sand",
+   "file": "Footstep/sand_seq_08.wav",
+   "gain": 1.0,
+   "seconds": 0.512,
+   "source": "water-splash-and-sand-footsteps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Sand",
+   "file": "Footstep/sand_seq_09.wav",
+   "gain": 1.0,
+   "seconds": 0.512,
+   "source": "water-splash-and-sand-footsteps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Sand",
+   "file": "Footstep/sand_seq_10.wav",
+   "gain": 1.0,
+   "seconds": 0.511,
+   "source": "water-splash-and-sand-footsteps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Sand",
+   "file": "Footstep/sand_seq_11.wav",
+   "gain": 1.0,
+   "seconds": 0.507,
+   "source": "water-splash-and-sand-footsteps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Mud",
+   "file": "Footstep/mud_kdd_01.wav",
+   "gain": 1.2,
+   "seconds": 0.274,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Mud",
+   "file": "Footstep/mud_kdd_02.wav",
+   "gain": 1.2,
+   "seconds": 0.255,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Mud",
+   "file": "Footstep/mud_kdd_03.wav",
+   "gain": 1.2,
+   "seconds": 0.236,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Mud",
+   "file": "Footstep/mud_kdd_04.wav",
+   "gain": 1.2,
+   "seconds": 0.22,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Grass",
+   "file": "Footstep/grass_kdd_01.wav",
+   "gain": 1.0,
+   "seconds": 0.405,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Grass",
+   "file": "Footstep/grass_kdd_02.wav",
+   "gain": 1.0,
+   "seconds": 0.385,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Grass",
+   "file": "Footstep/grass_kdd_03.wav",
+   "gain": 1.0,
+   "seconds": 0.363,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Grass",
+   "file": "Footstep/grass_kdd_04.wav",
+   "gain": 1.0,
+   "seconds": 0.491,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Grass",
+   "file": "Footstep/grass_kdd_05.wav",
+   "gain": 1.0,
+   "seconds": 0.467,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Grass",
+   "file": "Footstep/grass_kdd_06.wav",
+   "gain": 1.0,
+   "seconds": 0.441,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Soil",
+   "file": "Footstep/soil_gen_01.wav",
+   "gain": 1.0,
+   "seconds": 0.164,
+   "source": "footsteps-0"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Soil",
+   "file": "Footstep/soil_gen_02.wav",
+   "gain": 1.0,
+   "seconds": 0.154,
+   "source": "footsteps-0"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Soil",
+   "file": "Footstep/soil_gen_03.wav",
+   "gain": 1.0,
+   "seconds": 0.144,
+   "source": "footsteps-0"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Soil",
+   "file": "Footstep/soil_gen_04.wav",
+   "gain": 1.0,
+   "seconds": 0.337,
+   "source": "footsteps-0"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Soil",
+   "file": "Footstep/soil_gen_05.wav",
+   "gain": 1.0,
+   "seconds": 0.317,
+   "source": "footsteps-0"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Soil",
+   "file": "Footstep/soil_gen_06.wav",
+   "gain": 1.0,
+   "seconds": 0.296,
+   "source": "footsteps-0"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Soil",
+   "file": "Footstep/soil_gen_07.wav",
+   "gain": 1.0,
+   "seconds": 0.354,
+   "source": "footsteps-0"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Soil",
+   "file": "Footstep/soil_gen_08.wav",
+   "gain": 1.0,
+   "seconds": 0.333,
+   "source": "footsteps-0"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Soil",
+   "file": "Footstep/soil_gen_09.wav",
+   "gain": 1.0,
+   "seconds": 0.311,
+   "source": "footsteps-0"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Soil",
+   "file": "Footstep/soil_gen_10.wav",
+   "gain": 1.0,
+   "seconds": 0.334,
+   "source": "footsteps-0"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Soil",
+   "file": "Footstep/soil_gen_11.wav",
+   "gain": 1.0,
+   "seconds": 0.314,
+   "source": "footsteps-0"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Soil",
+   "file": "Footstep/soil_gen_12.wav",
+   "gain": 1.0,
+   "seconds": 0.293,
+   "source": "footsteps-0"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Snow",
+   "file": "Footstep/snow_dry_01.wav",
+   "gain": 1.0,
+   "seconds": 0.443,
+   "source": "4-dry-snow-steps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Snow",
+   "file": "Footstep/snow_dry_02.wav",
+   "gain": 1.0,
+   "seconds": 0.679,
+   "source": "4-dry-snow-steps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Snow",
+   "file": "Footstep/snow_dry_03.wav",
+   "gain": 1.0,
+   "seconds": 0.503,
+   "source": "4-dry-snow-steps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Snow",
+   "file": "Footstep/snow_dry_04.wav",
+   "gain": 1.0,
+   "seconds": 0.487,
+   "source": "4-dry-snow-steps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Snow",
+   "file": "Footstep/snow_wet_01.wav",
+   "gain": 1.0,
+   "seconds": 0.414,
+   "source": "9-wet-snow-steps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Snow",
+   "file": "Footstep/snow_wet_02.wav",
+   "gain": 1.0,
+   "seconds": 0.313,
+   "source": "9-wet-snow-steps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Snow",
+   "file": "Footstep/snow_wet_03.wav",
+   "gain": 1.0,
+   "seconds": 0.431,
+   "source": "9-wet-snow-steps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Snow",
+   "file": "Footstep/snow_wet_04.wav",
+   "gain": 1.0,
+   "seconds": 0.339,
+   "source": "9-wet-snow-steps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Snow",
+   "file": "Footstep/snow_wet_05.wav",
+   "gain": 1.0,
+   "seconds": 0.194,
+   "source": "9-wet-snow-steps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Snow",
+   "file": "Footstep/snow_shoe_01.wav",
+   "gain": 1.0,
+   "seconds": 0.722,
+   "source": "41-snow-shoe-steps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Snow",
+   "file": "Footstep/snow_shoe_02.wav",
+   "gain": 1.0,
+   "seconds": 0.613,
+   "source": "41-snow-shoe-steps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Snow",
+   "file": "Footstep/snow_shoe_03.wav",
+   "gain": 1.0,
+   "seconds": 0.76,
+   "source": "41-snow-shoe-steps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Snow",
+   "file": "Footstep/snow_shoe_04.wav",
+   "gain": 1.0,
+   "seconds": 0.714,
+   "source": "41-snow-shoe-steps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "ShallowWater",
+   "file": "Footstep/shallowwater_splash_01.wav",
+   "gain": 1.0,
+   "seconds": 0.795,
+   "source": "water-splash-and-sand-footsteps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "ShallowWater",
+   "file": "Footstep/shallowwater_splash_02.wav",
+   "gain": 1.0,
+   "seconds": 0.988,
+   "source": "water-splash-and-sand-footsteps"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "ShallowWater",
+   "file": "Footstep/shallowwater_splash_01.wav",
+   "gain": 1.0,
+   "seconds": 0.54,
+   "source": "100-cc0-sfx"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "ShallowWater",
+   "file": "Footstep/shallowwater_splash_02.wav",
+   "gain": 1.0,
+   "seconds": 0.572,
+   "source": "100-cc0-sfx"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Glass",
+   "file": "Footstep/glass_shards_01.wav",
+   "gain": 1.0,
+   "seconds": 0.321,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Glass",
+   "file": "Footstep/glass_shards_02.wav",
+   "gain": 1.0,
+   "seconds": 0.782,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Glass",
+   "file": "Footstep/glass_shards_03.wav",
+   "gain": 1.0,
+   "seconds": 0.466,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "Footstep",
+   "surface": "Glass",
+   "file": "Footstep/glass_shards_04.wav",
+   "gain": 1.0,
+   "seconds": 0.506,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ar15_near_D_32P_s1_1.wav",
+   "gain": 1.0,
+   "seconds": 0.366,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ar15_near_D_32P_s1_2.wav",
+   "gain": 1.0,
+   "seconds": 0.344,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ar15_near_D_32P_s1_3.wav",
+   "gain": 1.0,
+   "seconds": 0.324,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ar15_near_D_32P_s2_1.wav",
+   "gain": 1.0,
+   "seconds": 0.367,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ar15_near_D_32P_s2_2.wav",
+   "gain": 1.0,
+   "seconds": 0.345,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ar15_near_D_32P_s2_3.wav",
+   "gain": 1.0,
+   "seconds": 0.325,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ar15_mid_D_24P_s1_1.wav",
+   "gain": 1.0,
+   "seconds": 1.608,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ar15_mid_D_24P_s1_2.wav",
+   "gain": 1.0,
+   "seconds": 1.512,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ar15_mid_D_24P_s1_3.wav",
+   "gain": 1.0,
+   "seconds": 1.426,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ar15_mid_D_24P_s2_1.wav",
+   "gain": 1.0,
+   "seconds": 1.654,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ar15_mid_D_24P_s2_2.wav",
+   "gain": 1.0,
+   "seconds": 1.555,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ar15_mid_D_24P_s2_3.wav",
+   "gain": 1.0,
+   "seconds": 1.467,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ak47_near_C_28P_s1_1.wav",
+   "gain": 1.0,
+   "seconds": 0.354,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ak47_near_C_28P_s1_2.wav",
+   "gain": 1.0,
+   "seconds": 0.332,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ak47_near_C_28P_s1_3.wav",
+   "gain": 1.0,
+   "seconds": 0.314,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ak47_near_C_28P_s2_1.wav",
+   "gain": 1.0,
+   "seconds": 0.338,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ak47_near_C_28P_s2_2.wav",
+   "gain": 1.0,
+   "seconds": 0.318,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ak47_near_C_28P_s2_3.wav",
+   "gain": 1.0,
+   "seconds": 0.3,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ak47_near_C_28P_s3_1.wav",
+   "gain": 1.0,
+   "seconds": 0.348,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ak47_near_C_28P_s3_2.wav",
+   "gain": 1.0,
+   "seconds": 0.327,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ak47_near_C_28P_s3_3.wav",
+   "gain": 1.0,
+   "seconds": 0.308,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ak47_near_C_28P_s4_1.wav",
+   "gain": 1.0,
+   "seconds": 0.35,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ak47_near_C_28P_s4_2.wav",
+   "gain": 1.0,
+   "seconds": 0.329,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ak47_near_C_28P_s4_3.wav",
+   "gain": 1.0,
+   "seconds": 0.31,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ak47_mid_C_31P_s1_1.wav",
+   "gain": 1.0,
+   "seconds": 1.465,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ak47_mid_C_31P_s1_2.wav",
+   "gain": 1.0,
+   "seconds": 1.377,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ak47_mid_C_31P_s1_3.wav",
+   "gain": 1.0,
+   "seconds": 1.3,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ak47_mid_C_31P_s2_1.wav",
+   "gain": 1.0,
+   "seconds": 1.366,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ak47_mid_C_31P_s2_2.wav",
+   "gain": 1.0,
+   "seconds": 1.284,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "RifleShot/ak47_mid_C_31P_s2_3.wav",
+   "gain": 1.0,
+   "seconds": 1.211,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/m1911_near_A_42P_s1_1.wav",
+   "gain": 1.0,
+   "seconds": 0.439,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/m1911_near_A_42P_s1_2.wav",
+   "gain": 1.0,
+   "seconds": 0.413,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/m1911_near_A_42P_s1_3.wav",
+   "gain": 1.0,
+   "seconds": 0.39,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/m1911_near_A_42P_s2_1.wav",
+   "gain": 1.0,
+   "seconds": 0.439,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/m1911_near_A_42P_s2_2.wav",
+   "gain": 1.0,
+   "seconds": 0.413,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/m1911_near_A_42P_s2_3.wav",
+   "gain": 1.0,
+   "seconds": 0.389,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/m1911_mid_A_34P_s1_1.wav",
+   "gain": 1.0,
+   "seconds": 2.186,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/m1911_mid_A_34P_s1_2.wav",
+   "gain": 1.0,
+   "seconds": 2.054,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/m1911_mid_A_34P_s1_3.wav",
+   "gain": 1.0,
+   "seconds": 1.938,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/m1911_mid_A_34P_s2_1.wav",
+   "gain": 1.0,
+   "seconds": 2.813,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/m1911_mid_A_34P_s2_2.wav",
+   "gain": 1.0,
+   "seconds": 2.644,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/m1911_mid_A_34P_s2_3.wav",
+   "gain": 1.0,
+   "seconds": 2.494,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/ppq_near_X_39P_s1_1.wav",
+   "gain": 1.0,
+   "seconds": 0.298,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/ppq_near_X_39P_s1_2.wav",
+   "gain": 1.0,
+   "seconds": 0.28,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/ppq_near_X_39P_s1_3.wav",
+   "gain": 1.0,
+   "seconds": 0.264,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/ppq_near_X_39P_s2_1.wav",
+   "gain": 1.0,
+   "seconds": 0.362,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/ppq_near_X_39P_s2_2.wav",
+   "gain": 1.0,
+   "seconds": 0.34,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/ppq_near_X_39P_s2_3.wav",
+   "gain": 1.0,
+   "seconds": 0.321,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/ppq_near_X_39P_s3_1.wav",
+   "gain": 1.0,
+   "seconds": 0.26,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/ppq_near_X_39P_s3_2.wav",
+   "gain": 1.0,
+   "seconds": 0.244,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/ppq_near_X_39P_s3_3.wav",
+   "gain": 1.0,
+   "seconds": 0.231,
+   "source": "the-free-firearm-sound-library"
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/ppq_mid_X_31P_s1_1.wav",
+   "gain": 1.0,
+   "seconds": 0.652,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/ppq_mid_X_31P_s1_2.wav",
+   "gain": 1.0,
+   "seconds": 0.613,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/ppq_mid_X_31P_s1_3.wav",
+   "gain": 1.0,
+   "seconds": 0.578,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/ppq_mid_X_31P_s2_1.wav",
+   "gain": 1.0,
+   "seconds": 0.652,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/ppq_mid_X_31P_s2_2.wav",
+   "gain": 1.0,
+   "seconds": 0.613,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "PistolShot/ppq_mid_X_31P_s2_3.wav",
+   "gain": 1.0,
+   "seconds": 0.578,
+   "source": "the-free-firearm-sound-library",
+   "minDistCm": 6000
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Stone",
+   "file": "BulletImpact/stone_hit01.wav",
+   "gain": 1.0,
+   "seconds": 0.384,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Stone",
+   "file": "BulletImpact/stone_hit02.wav",
+   "gain": 1.0,
+   "seconds": 0.427,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Stone",
+   "file": "BulletImpact/stone_hit03.wav",
+   "gain": 1.0,
+   "seconds": 0.425,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Stone",
+   "file": "BulletImpact/stone_hit04.wav",
+   "gain": 1.0,
+   "seconds": 0.42,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Stone",
+   "file": "BulletImpact/stone_hit05.wav",
+   "gain": 1.0,
+   "seconds": 0.16,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Stone",
+   "file": "BulletImpact/stone_hit06.wav",
+   "gain": 1.0,
+   "seconds": 0.425,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Stone",
+   "file": "BulletImpact/stone_hit07.wav",
+   "gain": 1.0,
+   "seconds": 0.373,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Concrete",
+   "file": "BulletImpact/concrete_hit01.wav",
+   "gain": 1.0,
+   "seconds": 0.384,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Concrete",
+   "file": "BulletImpact/concrete_hit02.wav",
+   "gain": 1.0,
+   "seconds": 0.341,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Concrete",
+   "file": "BulletImpact/concrete_hit03.wav",
+   "gain": 1.0,
+   "seconds": 0.425,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Concrete",
+   "file": "BulletImpact/concrete_hit04.wav",
+   "gain": 1.0,
+   "seconds": 0.442,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Concrete",
+   "file": "BulletImpact/concrete_hit05.wav",
+   "gain": 1.0,
+   "seconds": 0.159,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Concrete",
+   "file": "BulletImpact/concrete_hit06.wav",
+   "gain": 1.0,
+   "seconds": 0.387,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Concrete",
+   "file": "BulletImpact/concrete_hit07.wav",
+   "gain": 1.0,
+   "seconds": 0.373,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Asphalt",
+   "file": "BulletImpact/asphalt_hit01.wav",
+   "gain": 1.0,
+   "seconds": 0.384,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Asphalt",
+   "file": "BulletImpact/asphalt_hit02.wav",
+   "gain": 1.0,
+   "seconds": 0.449,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Asphalt",
+   "file": "BulletImpact/asphalt_hit03.wav",
+   "gain": 1.0,
+   "seconds": 0.425,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Asphalt",
+   "file": "BulletImpact/asphalt_hit04.wav",
+   "gain": 1.0,
+   "seconds": 0.344,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Asphalt",
+   "file": "BulletImpact/asphalt_hit05.wav",
+   "gain": 1.0,
+   "seconds": 0.16,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Asphalt",
+   "file": "BulletImpact/asphalt_hit06.wav",
+   "gain": 1.0,
+   "seconds": 0.46,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Asphalt",
+   "file": "BulletImpact/asphalt_hit07.wav",
+   "gain": 1.0,
+   "seconds": 0.373,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Metal",
+   "file": "BulletImpact/metal_ping01.wav",
+   "gain": 1.0,
+   "seconds": 0.388,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Metal",
+   "file": "BulletImpact/metal_ping02.wav",
+   "gain": 1.0,
+   "seconds": 0.227,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Metal",
+   "file": "BulletImpact/metal_ping03.wav",
+   "gain": 1.0,
+   "seconds": 0.379,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Metal",
+   "file": "BulletImpact/metal_ping04.wav",
+   "gain": 1.0,
+   "seconds": 0.189,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Metal",
+   "file": "BulletImpact/metal_ping05.wav",
+   "gain": 1.0,
+   "seconds": 0.372,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Metal",
+   "file": "BulletImpact/metal_ping06.wav",
+   "gain": 1.0,
+   "seconds": 0.124,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Metal",
+   "file": "BulletImpact/metal_ping07.wav",
+   "gain": 1.0,
+   "seconds": 0.389,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Wood",
+   "file": "BulletImpact/wood_thock01.wav",
+   "gain": 1.0,
+   "seconds": 0.416,
+   "source": "75-cc0-breaking-falling-hit-sfx",
+   "also": [
+    "35-wooden-crackshitsdestructions",
+    "5-break-crunch-impacts"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Wood",
+   "file": "BulletImpact/wood_thock02.wav",
+   "gain": 1.0,
+   "seconds": 0.385,
+   "source": "35-wooden-crackshitsdestructions",
+   "also": [
+    "5-break-crunch-impacts",
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Wood",
+   "file": "BulletImpact/wood_thock03.wav",
+   "gain": 1.0,
+   "seconds": 0.387,
+   "source": "75-cc0-breaking-falling-hit-sfx",
+   "also": [
+    "35-wooden-crackshitsdestructions",
+    "5-break-crunch-impacts"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Wood",
+   "file": "BulletImpact/wood_thock04.wav",
+   "gain": 1.0,
+   "seconds": 0.314,
+   "source": "35-wooden-crackshitsdestructions",
+   "also": [
+    "5-break-crunch-impacts",
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Wood",
+   "file": "BulletImpact/wood_thock05.wav",
+   "gain": 1.0,
+   "seconds": 0.376,
+   "source": "75-cc0-breaking-falling-hit-sfx",
+   "also": [
+    "35-wooden-crackshitsdestructions",
+    "5-break-crunch-impacts"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Wood",
+   "file": "BulletImpact/wood_thock06.wav",
+   "gain": 1.0,
+   "seconds": 0.412,
+   "source": "35-wooden-crackshitsdestructions",
+   "also": [
+    "5-break-crunch-impacts",
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Glass",
+   "file": "BulletImpact/glass_pane01.wav",
+   "gain": 1.0,
+   "seconds": 0.16,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Glass",
+   "file": "BulletImpact/glass_pane02.wav",
+   "gain": 1.0,
+   "seconds": 0.197,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Glass",
+   "file": "BulletImpact/glass_pane03.wav",
+   "gain": 1.0,
+   "seconds": 0.14,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Glass",
+   "file": "BulletImpact/glass_pane04.wav",
+   "gain": 1.0,
+   "seconds": 0.208,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Glass",
+   "file": "BulletImpact/glass_pane05.wav",
+   "gain": 1.0,
+   "seconds": 0.152,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Glass",
+   "file": "BulletImpact/glass_pane06.wav",
+   "gain": 1.0,
+   "seconds": 0.182,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Soil",
+   "file": "BulletImpact/soil_thump01.wav",
+   "gain": 1.0,
+   "seconds": 0.462,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Soil",
+   "file": "BulletImpact/soil_thump02.wav",
+   "gain": 1.0,
+   "seconds": 0.42,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Soil",
+   "file": "BulletImpact/soil_thump03.wav",
+   "gain": 1.0,
+   "seconds": 0.47,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Soil",
+   "file": "BulletImpact/soil_thump04.wav",
+   "gain": 1.0,
+   "seconds": 0.474,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Soil",
+   "file": "BulletImpact/soil_thump05.wav",
+   "gain": 1.0,
+   "seconds": 0.476,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Soil",
+   "file": "BulletImpact/soil_thump06.wav",
+   "gain": 1.0,
+   "seconds": 0.471,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Grass",
+   "file": "BulletImpact/grass_thump01.wav",
+   "gain": 1.0,
+   "seconds": 0.348,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Grass",
+   "file": "BulletImpact/grass_thump02.wav",
+   "gain": 1.0,
+   "seconds": 0.369,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Grass",
+   "file": "BulletImpact/grass_thump03.wav",
+   "gain": 1.0,
+   "seconds": 0.346,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Grass",
+   "file": "BulletImpact/grass_thump04.wav",
+   "gain": 1.0,
+   "seconds": 0.383,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Grass",
+   "file": "BulletImpact/grass_thump05.wav",
+   "gain": 1.0,
+   "seconds": 0.352,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Grass",
+   "file": "BulletImpact/grass_thump06.wav",
+   "gain": 1.0,
+   "seconds": 0.383,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Gravel",
+   "file": "BulletImpact/gravel_thump01.wav",
+   "gain": 1.0,
+   "seconds": 0.482,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Gravel",
+   "file": "BulletImpact/gravel_thump02.wav",
+   "gain": 1.0,
+   "seconds": 0.476,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Gravel",
+   "file": "BulletImpact/gravel_thump03.wav",
+   "gain": 1.0,
+   "seconds": 0.486,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Gravel",
+   "file": "BulletImpact/gravel_thump04.wav",
+   "gain": 1.0,
+   "seconds": 0.488,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Gravel",
+   "file": "BulletImpact/gravel_thump05.wav",
+   "gain": 1.0,
+   "seconds": 0.489,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Gravel",
+   "file": "BulletImpact/gravel_thump06.wav",
+   "gain": 1.0,
+   "seconds": 0.483,
+   "source": "different-steps-on-wood-stone-leaves-gravel-and-mud",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Sand",
+   "file": "BulletImpact/sand_thump01.wav",
+   "gain": 1.0,
+   "seconds": 0.392,
+   "source": "water-splash-and-sand-footsteps",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Sand",
+   "file": "BulletImpact/sand_thump02.wav",
+   "gain": 1.0,
+   "seconds": 0.387,
+   "source": "water-splash-and-sand-footsteps",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Sand",
+   "file": "BulletImpact/sand_thump03.wav",
+   "gain": 1.0,
+   "seconds": 0.392,
+   "source": "water-splash-and-sand-footsteps",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Sand",
+   "file": "BulletImpact/sand_thump04.wav",
+   "gain": 1.0,
+   "seconds": 0.394,
+   "source": "water-splash-and-sand-footsteps",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Sand",
+   "file": "BulletImpact/sand_thump05.wav",
+   "gain": 1.0,
+   "seconds": 0.395,
+   "source": "water-splash-and-sand-footsteps",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Sand",
+   "file": "BulletImpact/sand_thump06.wav",
+   "gain": 1.0,
+   "seconds": 0.393,
+   "source": "water-splash-and-sand-footsteps",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Snow",
+   "file": "BulletImpact/snow_thump01.wav",
+   "gain": 1.0,
+   "seconds": 0.417,
+   "source": "4-dry-snow-steps",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Snow",
+   "file": "BulletImpact/snow_thump02.wav",
+   "gain": 1.0,
+   "seconds": 0.458,
+   "source": "4-dry-snow-steps",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Snow",
+   "file": "BulletImpact/snow_thump03.wav",
+   "gain": 1.0,
+   "seconds": 0.463,
+   "source": "4-dry-snow-steps",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Snow",
+   "file": "BulletImpact/snow_thump04.wav",
+   "gain": 1.0,
+   "seconds": 0.462,
+   "source": "4-dry-snow-steps",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Snow",
+   "file": "BulletImpact/snow_thump05.wav",
+   "gain": 1.0,
+   "seconds": 0.421,
+   "source": "4-dry-snow-steps",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Snow",
+   "file": "BulletImpact/snow_thump06.wav",
+   "gain": 1.0,
+   "seconds": 0.471,
+   "source": "4-dry-snow-steps",
+   "also": [
+    "75-cc0-breaking-falling-hit-sfx"
+   ]
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Mud",
+   "file": "BulletImpact/mud_splat01.wav",
+   "gain": 1.0,
+   "seconds": 0.298,
+   "source": "40-cc0-water-splash-slime-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Mud",
+   "file": "BulletImpact/mud_splat02.wav",
+   "gain": 1.0,
+   "seconds": 0.231,
+   "source": "40-cc0-water-splash-slime-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Mud",
+   "file": "BulletImpact/mud_splat03.wav",
+   "gain": 1.0,
+   "seconds": 0.375,
+   "source": "40-cc0-water-splash-slime-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Mud",
+   "file": "BulletImpact/mud_splat04.wav",
+   "gain": 1.0,
+   "seconds": 0.3,
+   "source": "40-cc0-water-splash-slime-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Mud",
+   "file": "BulletImpact/mud_splat05.wav",
+   "gain": 1.0,
+   "seconds": 0.329,
+   "source": "40-cc0-water-splash-slime-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "Mud",
+   "file": "BulletImpact/mud_splat06.wav",
+   "gain": 1.0,
+   "seconds": 0.301,
+   "source": "40-cc0-water-splash-slime-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "ShallowWater",
+   "file": "BulletImpact/shallowwater_plunk01.wav",
+   "gain": 1.0,
+   "seconds": 0.486,
+   "source": "40-cc0-water-splash-slime-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "ShallowWater",
+   "file": "BulletImpact/shallowwater_plunk02.wav",
+   "gain": 1.0,
+   "seconds": 0.486,
+   "source": "40-cc0-water-splash-slime-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "ShallowWater",
+   "file": "BulletImpact/shallowwater_plunk03.wav",
+   "gain": 1.0,
+   "seconds": 0.42,
+   "source": "40-cc0-water-splash-slime-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "ShallowWater",
+   "file": "BulletImpact/shallowwater_plunk04.wav",
+   "gain": 1.0,
+   "seconds": 0.481,
+   "source": "40-cc0-water-splash-slime-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "ShallowWater",
+   "file": "BulletImpact/shallowwater_plunk05.wav",
+   "gain": 1.0,
+   "seconds": 0.494,
+   "source": "40-cc0-water-splash-slime-sfx"
+  },
+  {
+   "sound": "BulletImpact",
+   "surface": "ShallowWater",
+   "file": "BulletImpact/shallowwater_plunk06.wav",
+   "gain": 1.0,
+   "seconds": 0.312,
+   "source": "40-cc0-water-splash-slime-sfx"
+  },
+  {
+   "sound": "Breath",
+   "surface": "*",
+   "file": "Breath/breath_01.wav",
+   "gain": 1.0,
+   "seconds": 0.778,
+   "source": "breathing-tired"
+  },
+  {
+   "sound": "Breath",
+   "surface": "*",
+   "file": "Breath/breath_02.wav",
+   "gain": 1.0,
+   "seconds": 0.7,
+   "source": "breathing-tired"
+  },
+  {
+   "sound": "Breath",
+   "surface": "*",
+   "file": "Breath/breath_03.wav",
+   "gain": 1.0,
+   "seconds": 0.625,
+   "source": "breathing-tired"
+  },
+  {
+   "sound": "Breath",
+   "surface": "*",
+   "file": "Breath/breath_04.wav",
+   "gain": 1.0,
+   "seconds": 0.811,
+   "source": "breathing-tired"
+  },
+  {
+   "sound": "Breath",
+   "surface": "*",
+   "file": "Breath/breath_05.wav",
+   "gain": 1.0,
+   "seconds": 0.73,
+   "source": "breathing-tired"
+  },
+  {
+   "sound": "Breath",
+   "surface": "*",
+   "file": "Breath/breath_06.wav",
+   "gain": 1.0,
+   "seconds": 0.652,
+   "source": "breathing-tired"
+  },
+  {
+   "sound": "Breath",
+   "surface": "*",
+   "file": "Breath/breath_07.wav",
+   "gain": 1.0,
+   "seconds": 0.822,
+   "source": "breathing-tired"
+  },
+  {
+   "sound": "Breath",
+   "surface": "*",
+   "file": "Breath/breath_08.wav",
+   "gain": 1.0,
+   "seconds": 0.74,
+   "source": "breathing-tired"
+  },
+  {
+   "sound": "Breath",
+   "surface": "*",
+   "file": "Breath/breath_09.wav",
+   "gain": 1.0,
+   "seconds": 0.661,
+   "source": "breathing-tired"
+  },
+  {
+   "sound": "Explosion",
+   "surface": "*",
+   "file": "Explosion/any_cc0_01.wav",
+   "gain": 1.0,
+   "seconds": 0.284,
+   "source": "100-cc0-sfx"
+  },
+  {
+   "sound": "Explosion",
+   "surface": "*",
+   "file": "Explosion/any_cannon_01.wav",
+   "gain": 1.0,
+   "seconds": 0.832,
+   "source": "25-cc0-bang-firework-sfx"
+  },
+  {
+   "sound": "Explosion",
+   "surface": "*",
+   "file": "Explosion/any_cannon_02.wav",
+   "gain": 1.0,
+   "seconds": 1.218,
+   "source": "25-cc0-bang-firework-sfx"
+  },
+  {
+   "sound": "Explosion",
+   "surface": "*",
+   "file": "Explosion/any_cannon_03.wav",
+   "gain": 1.0,
+   "seconds": 0.697,
+   "source": "25-cc0-bang-firework-sfx"
+  },
+  {
+   "sound": "Explosion",
+   "surface": "*",
+   "file": "Explosion/any_far_01.wav",
+   "gain": 1.0,
+   "seconds": 2.282,
+   "source": "muffled-distant-explosion",
+   "minDistCm": 15000
+  },
+  {
+   "sound": "DebrisCrash",
+   "surface": "*",
+   "file": "DebrisCrash/any_rock_01.wav",
+   "gain": 1.0,
+   "seconds": 0.434,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "DebrisCrash",
+   "surface": "*",
+   "file": "DebrisCrash/any_rock_02.wav",
+   "gain": 1.0,
+   "seconds": 0.809,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "DebrisCrash",
+   "surface": "*",
+   "file": "DebrisCrash/any_rock_03.wav",
+   "gain": 1.0,
+   "seconds": 0.403,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "DebrisCrash",
+   "surface": "*",
+   "file": "DebrisCrash/any_wood_01.wav",
+   "gain": 1.0,
+   "seconds": 0.128,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "DebrisCrash",
+   "surface": "*",
+   "file": "DebrisCrash/any_wood_02.wav",
+   "gain": 1.0,
+   "seconds": 0.101,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "DebrisCrash",
+   "surface": "*",
+   "file": "DebrisCrash/any_wood_03.wav",
+   "gain": 1.0,
+   "seconds": 0.284,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "DebrisCrash",
+   "surface": "*",
+   "file": "DebrisCrash/any_wood_04.wav",
+   "gain": 1.0,
+   "seconds": 0.225,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "DebrisCrash",
+   "surface": "*",
+   "file": "DebrisCrash/any_gen_01.wav",
+   "gain": 1.0,
+   "seconds": 0.844,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "DebrisCrash",
+   "surface": "*",
+   "file": "DebrisCrash/any_gen_02.wav",
+   "gain": 1.0,
+   "seconds": 0.272,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "DebrisCrash",
+   "surface": "*",
+   "file": "DebrisCrash/any_gen_03.wav",
+   "gain": 1.0,
+   "seconds": 0.393,
+   "source": "75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "sound": "DebrisCrash",
+   "surface": "*",
+   "file": "DebrisCrash/any_crunch_01.wav",
+   "gain": 1.0,
+   "seconds": 0.555,
+   "source": "5-break-crunch-impacts"
+  },
+  {
+   "sound": "DebrisCrash",
+   "surface": "*",
+   "file": "DebrisCrash/any_crunch_02.wav",
+   "gain": 1.0,
+   "seconds": 0.805,
+   "source": "5-break-crunch-impacts"
+  },
+  {
+   "sound": "DebrisCrash",
+   "surface": "*",
+   "file": "DebrisCrash/any_crunch_03.wav",
+   "gain": 1.0,
+   "seconds": 0.662,
+   "source": "5-break-crunch-impacts"
+  },
+  {
+   "sound": "DebrisCrash",
+   "surface": "*",
+   "file": "DebrisCrash/any_crunch_04.wav",
+   "gain": 1.0,
+   "seconds": 0.646,
+   "source": "5-break-crunch-impacts"
+  },
+  {
+   "sound": "DebrisCrash",
+   "surface": "*",
+   "file": "DebrisCrash/any_crunch_05.wav",
+   "gain": 1.0,
+   "seconds": 1.074,
+   "source": "5-break-crunch-impacts"
+  },
+  {
+   "sound": "Reload",
+   "surface": "*",
+   "file": "Reload/any_rifle_01.wav",
+   "gain": 1.0,
+   "seconds": 1.433,
+   "source": "gun-reload-sounds"
+  },
+  {
+   "sound": "Reload",
+   "surface": "*",
+   "file": "Reload/any_mag_01.wav",
+   "gain": 1.0,
+   "seconds": 1.488,
+   "source": "gun-reload-sounds"
+  },
+  {
+   "sound": "UIClick",
+   "surface": "*",
+   "file": "UIClick/any_ui_01.wav",
+   "gain": 1.0,
+   "seconds": 0.064,
+   "source": "51-ui-sound-effects-buttons-switches-and-clicks"
+  },
+  {
+   "sound": "UIClick",
+   "surface": "*",
+   "file": "UIClick/any_ui_02.wav",
+   "gain": 1.0,
+   "seconds": 0.235,
+   "source": "51-ui-sound-effects-buttons-switches-and-clicks"
+  },
+  {
+   "sound": "UIClick",
+   "surface": "*",
+   "file": "UIClick/any_ui_03.wav",
+   "gain": 1.0,
+   "seconds": 0.122,
+   "source": "51-ui-sound-effects-buttons-switches-and-clicks"
+  },
+  {
+   "sound": "RadioSquelch",
+   "surface": "*",
+   "file": "RadioSquelch/squelch_1.wav",
+   "gain": 1.0,
+   "seconds": 0.28,
+   "source": "radio-noise-1"
+  },
+  {
+   "sound": "RadioSquelch",
+   "surface": "*",
+   "file": "RadioSquelch/squelch_2.wav",
+   "gain": 1.0,
+   "seconds": 0.28,
+   "source": "radio-noise-1"
+  },
+  {
+   "sound": "RadioSquelch",
+   "surface": "*",
+   "file": "RadioSquelch/squelch_3.wav",
+   "gain": 1.0,
+   "seconds": 0.28,
+   "source": "radio-noise-1"
+  },
+  {
+   "sound": "RadioSquelch",
+   "surface": "*",
+   "file": "RadioSquelch/squelch_4.wav",
+   "gain": 1.0,
+   "seconds": 0.28,
+   "source": "radio-noise-1"
+  },
+  {
+   "sound": "Ambience",
+   "surface": "*",
+   "file": "Ambience/wind_a.wav",
+   "gain": 1.0,
+   "seconds": 38.5,
+   "loop": true,
+   "source": "wind1"
+  },
+  {
+   "sound": "Ambience",
+   "surface": "*",
+   "file": "Ambience/wind_b.wav",
+   "gain": 1.0,
+   "seconds": 38.5,
+   "loop": true,
+   "source": "wind1"
+  },
+  {
+   "sound": "Ambience",
+   "surface": "*",
+   "file": "Ambience/rain_light.wav",
+   "gain": 1.0,
+   "seconds": 36.0,
+   "loop": true,
+   "source": "rain-loopable"
+  },
+  {
+   "sound": "Ambience",
+   "surface": "*",
+   "file": "Ambience/rain_heavy.wav",
+   "gain": 1.0,
+   "seconds": 24.5,
+   "loop": true,
+   "source": "rain-loopable"
+  },
+  {
+   "sound": "Ambience",
+   "surface": "*",
+   "file": "Ambience/birds.wav",
+   "gain": 1.0,
+   "seconds": 29.19,
+   "loop": true,
+   "source": "ambient-bird-sounds"
+  },
+  {
+   "sound": "Ambience",
+   "surface": "*",
+   "file": "Ambience/crickets.wav",
+   "gain": 1.0,
+   "seconds": 9.95,
+   "loop": true,
+   "source": "crickets-ambient-noise-loopable"
+  },
+  {
+   "sound": "Thunder",
+   "surface": "*",
+   "file": "Thunder/thunder_1.wav",
+   "gain": 1.0,
+   "seconds": 9.0,
+   "source": "rain-long-thunder"
+  },
+  {
+   "sound": "EngineLoop",
+   "surface": "*",
+   "file": "EngineLoop/loop_0.wav",
+   "gain": 1.0,
+   "seconds": 0.864,
+   "loop": true,
+   "source": "racing-car-engine-sound-loops"
+  },
+  {
+   "sound": "EngineLoop",
+   "surface": "*",
+   "file": "EngineLoop/loop_1.wav",
+   "gain": 1.0,
+   "seconds": 0.667,
+   "loop": true,
+   "source": "racing-car-engine-sound-loops"
+  },
+  {
+   "sound": "EngineLoop",
+   "surface": "*",
+   "file": "EngineLoop/loop_2.wav",
+   "gain": 1.0,
+   "seconds": 0.683,
+   "loop": true,
+   "source": "racing-car-engine-sound-loops"
+  },
+  {
+   "sound": "EngineLoop",
+   "surface": "*",
+   "file": "EngineLoop/loop_3.wav",
+   "gain": 1.0,
+   "seconds": 0.616,
+   "loop": true,
+   "source": "racing-car-engine-sound-loops"
+  },
+  {
+   "sound": "EngineLoop",
+   "surface": "*",
+   "file": "EngineLoop/loop_4.wav",
+   "gain": 1.0,
+   "seconds": 0.631,
+   "loop": true,
+   "source": "racing-car-engine-sound-loops"
+  },
+  {
+   "sound": "EngineLoop",
+   "surface": "*",
+   "file": "EngineLoop/loop_5.wav",
+   "gain": 1.0,
+   "seconds": 0.63,
+   "loop": true,
+   "source": "racing-car-engine-sound-loops"
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/assault-rifle_1.wav",
+   "gain": 1.0,
+   "seconds": 0.366,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "assault-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/assault-rifle_2.wav",
+   "gain": 1.0,
+   "seconds": 0.344,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "assault-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/assault-rifle_3.wav",
+   "gain": 1.0,
+   "seconds": 0.324,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "assault-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-short-carbine_1.wav",
+   "gain": 1.0,
+   "seconds": 0.345,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-short-carbine",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-short-carbine_2.wav",
+   "gain": 1.0,
+   "seconds": 0.324,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-short-carbine",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-short-carbine_3.wav",
+   "gain": 1.0,
+   "seconds": 0.306,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-short-carbine",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-standard-rifle_1.wav",
+   "gain": 1.0,
+   "seconds": 0.373,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-standard-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-standard-rifle_2.wav",
+   "gain": 1.0,
+   "seconds": 0.351,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-standard-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-standard-rifle_3.wav",
+   "gain": 1.0,
+   "seconds": 0.331,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-standard-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-long-barrel-rifle_1.wav",
+   "gain": 1.0,
+   "seconds": 0.398,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-long-barrel-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-long-barrel-rifle_2.wav",
+   "gain": 1.0,
+   "seconds": 0.374,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-long-barrel-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-long-barrel-rifle_3.wav",
+   "gain": 1.0,
+   "seconds": 0.352,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-long-barrel-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-bullpup-rifle_1.wav",
+   "gain": 1.0,
+   "seconds": 0.352,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-bullpup-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-bullpup-rifle_2.wav",
+   "gain": 1.0,
+   "seconds": 0.331,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-bullpup-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-bullpup-rifle_3.wav",
+   "gain": 1.0,
+   "seconds": 0.312,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-bullpup-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-piston-carbine_1.wav",
+   "gain": 1.0,
+   "seconds": 0.354,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-piston-carbine",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-piston-carbine_2.wav",
+   "gain": 1.0,
+   "seconds": 0.332,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-piston-carbine",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-piston-carbine_3.wav",
+   "gain": 1.0,
+   "seconds": 0.314,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-piston-carbine",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-wood-stock-rifle_1.wav",
+   "gain": 1.0,
+   "seconds": 0.376,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-wood-stock-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-wood-stock-rifle_2.wav",
+   "gain": 1.0,
+   "seconds": 0.354,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-wood-stock-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-wood-stock-rifle_3.wav",
+   "gain": 1.0,
+   "seconds": 0.334,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-wood-stock-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-folding-stock-rifle_1.wav",
+   "gain": 1.0,
+   "seconds": 0.347,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-folding-stock-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-folding-stock-rifle_2.wav",
+   "gain": 1.0,
+   "seconds": 0.326,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-folding-stock-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-folding-stock-rifle_3.wav",
+   "gain": 1.0,
+   "seconds": 0.308,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-folding-stock-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-battle-rifle_1.wav",
+   "gain": 1.0,
+   "seconds": 0.402,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-battle-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-battle-rifle_2.wav",
+   "gain": 1.0,
+   "seconds": 0.378,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-battle-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-battle-rifle_3.wav",
+   "gain": 1.0,
+   "seconds": 0.356,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-battle-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-bullpup-battle-rifle_1.wav",
+   "gain": 1.0,
+   "seconds": 0.393,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-bullpup-battle-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-bullpup-battle-rifle_2.wav",
+   "gain": 1.0,
+   "seconds": 0.369,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-bullpup-battle-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-bullpup-battle-rifle_3.wav",
+   "gain": 1.0,
+   "seconds": 0.349,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-bullpup-battle-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-suppressed-rifle_1.wav",
+   "gain": 1.0,
+   "seconds": 0.327,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-suppressed-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-suppressed-rifle_2.wav",
+   "gain": 1.0,
+   "seconds": 0.307,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-suppressed-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-suppressed-rifle_3.wav",
+   "gain": 1.0,
+   "seconds": 0.29,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-suppressed-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-marksman-rifle_1.wav",
+   "gain": 1.0,
+   "seconds": 0.425,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-marksman-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-marksman-rifle_2.wav",
+   "gain": 1.0,
+   "seconds": 0.4,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-marksman-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-marksman-rifle_3.wav",
+   "gain": 1.0,
+   "seconds": 0.377,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-marksman-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-tanker-carbine_1.wav",
+   "gain": 1.0,
+   "seconds": 0.337,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-tanker-carbine",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-tanker-carbine_2.wav",
+   "gain": 1.0,
+   "seconds": 0.317,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-tanker-carbine",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-tanker-carbine_3.wav",
+   "gain": 1.0,
+   "seconds": 0.299,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-tanker-carbine",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-carry-handle-rifle_1.wav",
+   "gain": 1.0,
+   "seconds": 0.377,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-carry-handle-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-carry-handle-rifle_2.wav",
+   "gain": 1.0,
+   "seconds": 0.354,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-carry-handle-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-carry-handle-rifle_3.wav",
+   "gain": 1.0,
+   "seconds": 0.334,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-carry-handle-rifle",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-heavy-tri-rail_1.wav",
+   "gain": 1.0,
+   "seconds": 0.385,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-heavy-tri-rail",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-heavy-tri-rail_2.wav",
+   "gain": 1.0,
+   "seconds": 0.362,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-heavy-tri-rail",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-heavy-tri-rail_3.wav",
+   "gain": 1.0,
+   "seconds": 0.341,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-heavy-tri-rail",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-semi-auto-marksman_1.wav",
+   "gain": 1.0,
+   "seconds": 0.435,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-semi-auto-marksman",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-semi-auto-marksman_2.wav",
+   "gain": 1.0,
+   "seconds": 0.409,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-semi-auto-marksman",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-semi-auto-marksman_3.wav",
+   "gain": 1.0,
+   "seconds": 0.386,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-semi-auto-marksman",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-battle-marksman_1.wav",
+   "gain": 1.0,
+   "seconds": 0.431,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-battle-marksman",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-battle-marksman_2.wav",
+   "gain": 1.0,
+   "seconds": 0.405,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-battle-marksman",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-battle-marksman_3.wav",
+   "gain": 1.0,
+   "seconds": 0.383,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-battle-marksman",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-bullpup-marksman_1.wav",
+   "gain": 1.0,
+   "seconds": 0.42,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-bullpup-marksman",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-bullpup-marksman_2.wav",
+   "gain": 1.0,
+   "seconds": 0.395,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-bullpup-marksman",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-bullpup-marksman_3.wav",
+   "gain": 1.0,
+   "seconds": 0.373,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-bullpup-marksman",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-wood-bolt-sniper_1.wav",
+   "gain": 1.0,
+   "seconds": 0.453,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-wood-bolt-sniper",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-wood-bolt-sniper_2.wav",
+   "gain": 1.0,
+   "seconds": 0.426,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-wood-bolt-sniper",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-wood-bolt-sniper_3.wav",
+   "gain": 1.0,
+   "seconds": 0.402,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-wood-bolt-sniper",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-chassis-bolt-sniper_1.wav",
+   "gain": 1.0,
+   "seconds": 0.481,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-chassis-bolt-sniper",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-chassis-bolt-sniper_2.wav",
+   "gain": 1.0,
+   "seconds": 0.452,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-chassis-bolt-sniper",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-chassis-bolt-sniper_3.wav",
+   "gain": 1.0,
+   "seconds": 0.427,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-chassis-bolt-sniper",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-folding-chassis-sniper_1.wav",
+   "gain": 1.0,
+   "seconds": 0.457,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-folding-chassis-sniper",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-folding-chassis-sniper_2.wav",
+   "gain": 1.0,
+   "seconds": 0.43,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-folding-chassis-sniper",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-folding-chassis-sniper_3.wav",
+   "gain": 1.0,
+   "seconds": 0.405,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-folding-chassis-sniper",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-heavy-barrel-sniper_1.wav",
+   "gain": 1.0,
+   "seconds": 0.491,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-heavy-barrel-sniper",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-heavy-barrel-sniper_2.wav",
+   "gain": 1.0,
+   "seconds": 0.462,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-heavy-barrel-sniper",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-heavy-barrel-sniper_3.wav",
+   "gain": 1.0,
+   "seconds": 0.436,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-heavy-barrel-sniper",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-suppressed-bolt-sniper_1.wav",
+   "gain": 1.0,
+   "seconds": 0.406,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-suppressed-bolt-sniper",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-suppressed-bolt-sniper_2.wav",
+   "gain": 1.0,
+   "seconds": 0.382,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-suppressed-bolt-sniper",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-suppressed-bolt-sniper_3.wav",
+   "gain": 1.0,
+   "seconds": 0.36,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-suppressed-bolt-sniper",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-anti-materiel_1.wav",
+   "gain": 1.0,
+   "seconds": 0.544,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-anti-materiel",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-anti-materiel_2.wav",
+   "gain": 1.0,
+   "seconds": 0.512,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-anti-materiel",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-anti-materiel_3.wav",
+   "gain": 1.0,
+   "seconds": 0.483,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-anti-materiel",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-lever-action_1.wav",
+   "gain": 1.0,
+   "seconds": 0.389,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-lever-action",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-lever-action_2.wav",
+   "gain": 1.0,
+   "seconds": 0.365,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-lever-action",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "RifleShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-lever-action_3.wav",
+   "gain": 1.0,
+   "seconds": 0.345,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-lever-action",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/service-pistol_1.wav",
+   "gain": 1.0,
+   "seconds": 0.439,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "service-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/service-pistol_2.wav",
+   "gain": 1.0,
+   "seconds": 0.413,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "service-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/service-pistol_3.wav",
+   "gain": 1.0,
+   "seconds": 0.39,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "service-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-compact-pistol_1.wav",
+   "gain": 1.0,
+   "seconds": 0.275,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-compact-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-compact-pistol_2.wav",
+   "gain": 1.0,
+   "seconds": 0.259,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-compact-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-compact-pistol_3.wav",
+   "gain": 1.0,
+   "seconds": 0.244,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-compact-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-service-pistol_1.wav",
+   "gain": 1.0,
+   "seconds": 0.448,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-service-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-service-pistol_2.wav",
+   "gain": 1.0,
+   "seconds": 0.421,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-service-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-service-pistol_3.wav",
+   "gain": 1.0,
+   "seconds": 0.398,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-service-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-long-slide-pistol_1.wav",
+   "gain": 1.0,
+   "seconds": 0.478,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-long-slide-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-long-slide-pistol_2.wav",
+   "gain": 1.0,
+   "seconds": 0.449,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-long-slide-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-long-slide-pistol_3.wav",
+   "gain": 1.0,
+   "seconds": 0.424,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-long-slide-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-subcompact-pistol_1.wav",
+   "gain": 1.0,
+   "seconds": 0.266,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-subcompact-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-subcompact-pistol_2.wav",
+   "gain": 1.0,
+   "seconds": 0.25,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-subcompact-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-subcompact-pistol_3.wav",
+   "gain": 1.0,
+   "seconds": 0.236,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-subcompact-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-machine-pistol_1.wav",
+   "gain": 1.0,
+   "seconds": 0.286,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-machine-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-machine-pistol_2.wav",
+   "gain": 1.0,
+   "seconds": 0.269,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-machine-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-machine-pistol_3.wav",
+   "gain": 1.0,
+   "seconds": 0.254,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-machine-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-target-pistol_1.wav",
+   "gain": 1.0,
+   "seconds": 0.463,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-target-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-target-pistol_2.wav",
+   "gain": 1.0,
+   "seconds": 0.435,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-target-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-target-pistol_3.wav",
+   "gain": 1.0,
+   "seconds": 0.41,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-target-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-service-revolver_1.wav",
+   "gain": 1.0,
+   "seconds": 0.499,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-service-revolver",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-service-revolver_2.wav",
+   "gain": 1.0,
+   "seconds": 0.469,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-service-revolver",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-service-revolver_3.wav",
+   "gain": 1.0,
+   "seconds": 0.443,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-service-revolver",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-magnum-revolver_1.wav",
+   "gain": 1.0,
+   "seconds": 0.563,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-magnum-revolver",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-magnum-revolver_2.wav",
+   "gain": 1.0,
+   "seconds": 0.53,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-magnum-revolver",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-magnum-revolver_3.wav",
+   "gain": 1.0,
+   "seconds": 0.5,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-magnum-revolver",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-snub-revolver_1.wav",
+   "gain": 1.0,
+   "seconds": 0.283,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-snub-revolver",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-snub-revolver_2.wav",
+   "gain": 1.0,
+   "seconds": 0.266,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-snub-revolver",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-snub-revolver_3.wav",
+   "gain": 1.0,
+   "seconds": 0.251,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-snub-revolver",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-single-action-revolver_1.wav",
+   "gain": 1.0,
+   "seconds": 0.517,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-single-action-revolver",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-single-action-revolver_2.wav",
+   "gain": 1.0,
+   "seconds": 0.486,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-single-action-revolver",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-single-action-revolver_3.wav",
+   "gain": 1.0,
+   "seconds": 0.458,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-single-action-revolver",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-break-top-revolver_1.wav",
+   "gain": 1.0,
+   "seconds": 0.488,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-break-top-revolver",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-break-top-revolver_2.wav",
+   "gain": 1.0,
+   "seconds": 0.459,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-break-top-revolver",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-break-top-revolver_3.wav",
+   "gain": 1.0,
+   "seconds": 0.433,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-break-top-revolver",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-flare-pistol_1.wav",
+   "gain": 1.0,
+   "seconds": 0.425,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-flare-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-flare-pistol_2.wav",
+   "gain": 1.0,
+   "seconds": 0.399,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-flare-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  },
+  {
+   "sound": "PistolShot",
+   "surface": "*",
+   "file": "WeaponShot/mwp-flare-pistol_3.wav",
+   "gain": 1.0,
+   "seconds": 0.377,
+   "source": "derived-from-free-firearm-sound-library",
+   "tag": "mwp-flare-pistol",
+   "minDistCm": 0,
+   "maxDistCm": 4000
+  }
+ ]
+}

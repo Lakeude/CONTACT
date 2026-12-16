@@ -1,0 +1,36 @@
+# Unreal Engine
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Build/
+
+# Visual Studio / IDEs
+.vs/
+*.sln
+*.slnx
+*.suo
+*.useros
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.opendb
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+
+# Regenerable third-party downloads (see Docs/ASSETS.md)
+ExternalAssets/
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*~
+
+# Local secrets
+.env
+*.pem
+credentials.json
