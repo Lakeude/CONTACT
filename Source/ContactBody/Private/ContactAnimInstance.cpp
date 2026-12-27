@@ -123,6 +123,53 @@ namespace
 		return Mesh == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : BC.MakeCompactPoseIndex(FMeshPoseBoneIndex(Mesh));
 	}
 
+	/** Frame whose X axis follows the fingers and whose Y axis runs from the index knuckle to the little-finger knuckle. */
+	FQuat HandAnatomicalFrame(const FVector& FingerDir, const FVector& KnuckleDir)
+	{
+		const FVector X = FingerDir.GetSafeNormal();
+		FVector Y = KnuckleDir - X * FVector::DotProduct(KnuckleDir, X);
+		if (X.IsNearlyZero() || Y.SizeSquared() < 1.e-6) { return FQuat::Identity; }
+		Y.Normalize();
+		return FRotationMatrix::MakeFromXY(X, Y).ToQuat();
+	}
+
+	/** Turns a hand so its fingers and knuckle line match the grip, using that skeleton's own reference-pose hand frame. */
+	void OrientHandToGrip(FCompactPose& P, FCompactPoseBoneIndex Hand, int32 Side, const FContactAnimInputs& Inputs, const FQuat& CompRot)
+	{
+		const FBoneContainer& BC = P.GetBoneContainer();
+		const FCompactPoseBoneIndex Index1 = ResolveBone(BC, ContactFingers::ManneyBone(Side, 1, 0));
+		const FCompactPoseBoneIndex Pinky1 = ResolveBone(BC, ContactFingers::ManneyBone(Side, 4, 0));
+		const FCompactPoseBoneIndex Middle1 = ResolveBone(BC, ContactFingers::ManneyBone(Side, 2, 0));
+		if (Index1.GetInt() == INDEX_NONE || Pinky1.GetInt() == INDEX_NONE || Middle1.GetInt() == INDEX_NONE) { return; }
+		const FTransform HandRef = RefPoseCS(BC, Hand);
+		const FVector RefFinger = RefPoseCS(BC, Middle1).GetLocation() - HandRef.GetLocation();
+		const FVector RefKnuckle = RefPoseCS(BC, Pinky1).GetLocation() - RefPoseCS(BC, Index1).GetLocation();
+		const FQuat RefFrame = HandAnatomicalFrame(RefFinger, RefKnuckle);
+
+		const FVector FingerLocal = Side == 0 ? Inputs.HoldLeftFingerLocal : Inputs.HoldRightFingerLocal;
+		const FVector KnuckleLocal = Side == 0 ? Inputs.HoldLeftKnuckleLocal : Inputs.HoldRightKnuckleLocal;
+		const FQuat ItemRot = Inputs.HeldItemWorld.GetRotation();
+		const FVector FingerCS = CompRot.UnrotateVector(ItemRot.RotateVector(FingerLocal));
+		const FVector KnuckleCS = CompRot.UnrotateVector(ItemRot.RotateVector(KnuckleLocal));
+		const FQuat DesiredFrame = HandAnatomicalFrame(FingerCS, KnuckleCS);
+		const FQuat DesiredBone = (DesiredFrame * RefFrame.Inverse() * HandRef.GetRotation()).GetNormalized();
+		const FQuat ParentCS = ParentCSRotation(P, Hand);
+		P[Hand].SetRotation((ParentCS.Inverse() * DesiredBone).GetNormalized());
+	}
+
+	/** Turns a hand so its fingers and knuckle line (index to little finger) point along the given component-space directions. */
+	void LayHand(FCompactPose& P, FCompactPoseBoneIndex Hand, int32 Side, const FVector& FingerCS, const FVector& KnuckleCS, float Weight)
+	{
+		const FBoneContainer& BC = P.GetBoneContainer();
+		const FCompactPoseBoneIndex Index1 = ResolveBone(BC, ContactFingers::ManneyBone(Side, 1, 0)), Middle1 = ResolveBone(BC, ContactFingers::ManneyBone(Side, 2, 0)), Pinky1 = ResolveBone(BC, ContactFingers::ManneyBone(Side, 4, 0));
+		if (Hand.GetInt() == INDEX_NONE || Index1.GetInt() == INDEX_NONE || Middle1.GetInt() == INDEX_NONE || Pinky1.GetInt() == INDEX_NONE) { return; }
+		const FTransform HandRef = RefPoseCS(BC, Hand);
+		const FQuat RefFrame = HandAnatomicalFrame(RefPoseCS(BC, Middle1).GetLocation() - HandRef.GetLocation(), RefPoseCS(BC, Pinky1).GetLocation() - RefPoseCS(BC, Index1).GetLocation());
+		const FQuat Want = (HandAnatomicalFrame(FingerCS, KnuckleCS) * RefFrame.Inverse() * HandRef.GetRotation()).GetNormalized();
+		const FQuat Now = CSRotation(P, Hand);
+		RotateBoneCS(P, Hand, FQuat::Slerp(Now, Want, Weight) * Now.Inverse());
+	}
+
 	/** Closes the fingers of both hands. Each joint is first put back to its reference rotation, then curled about the knuckle line
 	    (the line from the index to the little finger, carried with the hand), so a pose does not depend on what the clip did to the fingers. */
 	void ApplyFingerCurl(FCompactPose& P, const float Curl[2][5])
@@ -434,7 +481,17 @@ bool FContactAnimProxy::Evaluate(FPoseContext& Output)
 			RotateBoneCS(Pose, Spine[i], HipFrame(FRotator(0.f, Inputs.TorsoTwistDeg / 3.f, 0.f)));
 		}
 		const float HeadYaw = Inputs.HeadYawRelDeg;
-		const float HeadPitch = FMath::Clamp(Inputs.HeadPitchDeg, -80.f, 80.f);
+		const float LookPitch = FMath::Clamp(Inputs.HeadPitchDeg, -80.f, 80.f);
+		// Looking down or up bends the trunk at the hips, as the chest camera and the weapon already do. Without it the gun leaves the
+		// shoulders behind and the arms cannot reach it, and the neck has to make the whole turn alone. Lying down the chest is on the ground.
+		const float ChestPitch = ((LookPitch < 0.f ? FMath::Max(LookPitch * FMath::Lerp(0.9f, 1.2f, FMath::Clamp(Inputs.AimBrace, 0.f, 1.f)), -58.f) : FMath::Min(LookPitch * 0.4f, 15.f)) - Inputs.HoldLeanDeg) * (1.f - ProneT) * (1.f - FMath::Clamp(Inputs.Action.Alpha, 0.f, 1.f));
+		if (!FMath::IsNearlyZero(ChestPitch, 0.01f))
+		{
+			const FQuat Twist = FRotator(0.f, Inputs.TorsoTwistDeg, 0.f).Quaternion();   // forward is where the chest faces, not the hips
+			const FRotator Bend = (Twist * FRotator(ChestPitch / 3.f, 0.f, 0.f).Quaternion() * Twist.Inverse()).Rotator();
+			for (int32 i = 0; i < 3; ++i) { RotateBoneCS(Pose, Spine[i], HipFrame(Bend)); }
+		}
+		const float HeadPitch = LookPitch - ChestPitch;
 		const float W0 = 0.35f, W1 = 0.25f, W2 = 0.40f;
 		RotateBoneCS(Pose, Neck[0], HipFrame(FRotator(HeadPitch * W0, HeadYaw * W0, 0.f)));
 		RotateBoneCS(Pose, Neck[1], HipFrame(FRotator(HeadPitch * W1, HeadYaw * W1, 0.f)));
@@ -489,21 +546,171 @@ bool FContactAnimProxy::Evaluate(FPoseContext& Output)
 		RotateBoneCS(Pose, Head, HipFrame(FRotator(Lean * 0.30f, 0.f, 0.f)));
 	}
 
+	// ---- idle life: breathing lifts the chest, the weight shifts, and the arms and hands drift a little ----
+	if (Inputs.bIdleMotion)
+	{
+		const float T = Inputs.IdleMotionTime;
+		const float Seed = Inputs.IdleMotionSeed;
+		const float Breath = FMath::Sin(T * 2.f * PI * 0.24f + Seed);
+		const float Shift = FMath::Sin(T * 0.37f + Seed * 1.7f) * 0.7f + FMath::Sin(T * 0.91f + Seed * 0.3f) * 0.3f;
+		const float W[3] = { 0.25f, 0.35f, 0.40f };
+		for (int32 i = 0; i < 3; ++i)
+		{
+			// Breathing: the chest rises and opens slightly on the inhale.
+			RotateBoneCS(Pose, Spine[i], HipFrame(FRotator(-0.7f * Breath * W[i], 0.f, 0.8f * Shift * W[i])));
+		}
+		TranslateBoneCS(Pose, Pelvis, FVector(0.f, 1.2f * Shift, 0.25f * Breath));
+		for (int32 i = 0; i < 2; ++i)
+		{
+			const float Side = i == 0 ? -1.f : 1.f;
+			const float ArmSwing = FMath::Sin(T * 0.53f + Seed + i * 2.1f) * 0.65f + FMath::Sin(T * 1.13f + Seed * 2.f + i) * 0.35f;
+			const float ArmOut = FMath::Sin(T * 0.41f + Seed * 0.8f + i * 1.3f);
+			const FCompactPoseBoneIndex Up = Resolve(Bones.UpperArm[i]);
+			const FCompactPoseBoneIndex Low = Resolve(Bones.LowerArm[i]);
+			const FCompactPoseBoneIndex Hand = Resolve(Bones.Hand[i]);
+			RotateBoneCS(Pose, Up, HipFrame(FRotator(3.2f * ArmSwing + 0.6f * Breath, 0.f, Side * (1.6f * ArmOut + 0.4f * Breath))));
+			RotateBoneCS(Pose, Low, HipFrame(FRotator(2.4f * FMath::Sin(T * 0.67f + Seed * 1.3f + i * 1.7f), 0.f, 0.f)));
+			RotateBoneCS(Pose, Hand, HipFrame(FRotator(2.0f * FMath::Sin(T * 0.83f + Seed + i * 2.6f), 1.5f * FMath::Sin(T * 0.49f + i), 0.f)));
+		}
+	}
+
+	// ---- catching his balance: the hips go out from under him, the trunk sways about them, and the head tries to stay level ----
+	const FContactStaggerPose& Stag = Inputs.Stagger;
+	FQuat StagFootCS[2] = { FQuat::Identity, FQuat::Identity };
+	if (Stag.IsActive())
+	{
+		for (int32 i = 0; i < 2; ++i) { StagFootCS[i] = CSRotation(Pose, Foot[i]); }
+		TranslateBoneCS(Pose, Pelvis, CompRot.UnrotateVector(Stag.PelvisOffset));
+		const float W[3] = { 0.40f, 0.30f, 0.30f };
+		RotateBoneCS(Pose, Pelvis, WorldDeltaToCS(Stag.PelvisTilt));
+		const FQuat Bend = (Stag.TrunkTilt * Stag.PelvisTilt.Inverse()).GetNormalized();   // the spine makes up what the pelvis has not already turned
+		for (int32 i = 0; i < 3; ++i) { RotateBoneCS(Pose, Spine[i], WorldDeltaToCS(FQuat::Slerp(FQuat::Identity, Bend, W[i]))); }
+		const FQuat Level = FQuat::Slerp(FQuat::Identity, Stag.TrunkTilt.Inverse(), 0.3f);
+		RotateBoneCS(Pose, Neck[0], WorldDeltaToCS(Level));
+		RotateBoneCS(Pose, Head, WorldDeltaToCS(Level));
+		if (!Inputs.bHasHeldItem)
+		{
+			for (int32 i = 0; i < 2; ++i)
+			{
+				const float Side = i == 0 ? -1.f : 1.f;
+				const float Free = i == Stag.WoundHand ? 1.f - Stag.WoundAlpha : 1.f;
+				const FCompactPoseBoneIndex Up = Resolve(Bones.UpperArm[i]), Low = Resolve(Bones.LowerArm[i]), Hand = Resolve(Bones.Hand[i]);
+				RotateBoneCS(Pose, Up, HipFrame(FRotator(Stag.ArmSwingDeg[i] * Free, 0.f, -Side * Stag.ArmOutDeg[i] * Free)));
+				RotateBoneCS(Pose, Low, HipFrame(FRotator(Stag.ElbowDeg[i] * Free, 0.f, 0.f)));
+				if (i != Stag.WoundHand || Stag.WoundAlpha <= 0.001f) { continue; }
+				// Where the wound is on the posed body, so the hand stays on it as the trunk sways.
+				const FVector RightCS = CompRot.UnrotateVector(HipWorld.GetRightVector()), UpCS = CompRot.UnrotateVector(FVector::UpVector);
+				const FQuat TiltCS = WorldDeltaToCS(Stag.TrunkTilt);
+				FVector Wound;
+				// The palm lies on the wound: fingers across the body, or down along a thigh.
+				FVector FingerCS = TiltCS.RotateVector(RightCS * -Side + UpCS * 0.25), KnuckleCS = TiltCS.RotateVector(-UpCS);
+				if (Stag.WoundRegion == 2 || Stag.WoundRegion == 3)
+				{
+					const int32 Hurt = Stag.WoundRegion == 2 ? 0 : 1;
+					Wound = FMath::Lerp(CSTransform(Pose, Resolve(Bones.UpperArm[Hurt])).GetLocation(), CSTransform(Pose, Resolve(Bones.LowerArm[Hurt])).GetLocation(), 0.6) + ForwardCS * 9.0;
+				}
+				else if (Stag.WoundRegion == 4 || Stag.WoundRegion == 5)
+				{
+					const int32 Hurt = Stag.WoundRegion == 4 ? 0 : 1;
+					Wound = FMath::Lerp(CSTransform(Pose, Thigh[Hurt]).GetLocation(), CSTransform(Pose, Calf[Hurt]).GetLocation(), 0.3) + ForwardCS * 13.0 + RightCS * (Side * 3.0);
+					FingerCS = -UpCS - RightCS * (Side * 0.5); KnuckleCS = RightCS * Side;
+				}
+				else
+				{
+					Wound = CSTransform(Pose, Pelvis).GetLocation() + TiltCS.RotateVector(UpCS * Stag.WoundUpCm + ForwardCS * 21.0 + RightCS * (Stag.WoundSideCm + Side * 9.0));   // the wrist: the palm is further in
+				}
+				const FVector Hint = CompRot.UnrotateVector(HipWorld.RotateVector(FVector(-0.35, Side * 1.0, -0.6)));
+				SolveLeg(Pose, Up, Low, Hand, Wound, Stag.WoundAlpha, Hint);
+				LayHand(Pose, Hand, i, FingerCS, KnuckleCS, Stag.WoundAlpha);
+				Debug.HandTargetCS[i] = Wound;
+				if (Hand.GetInt() != INDEX_NONE) { Debug.HandCS[i] = CSTransform(Pose, Hand).GetLocation(); }
+			}
+		}
+	}
+
 	// ---- arms: both wrists to the grips of the carried rifle ----
 	if (Inputs.bHasHeldItem)
 	{
 		const FTransform WorldToComponent = GetComponentTransform().Inverse();
+		const FVector LeftWristLocal = Inputs.bHasHoldSeat ? Inputs.HoldLeftWristLocal : Inputs.HeldLeftGripLocal;
+		const FVector RightWristLocal = Inputs.bHasHoldSeat ? Inputs.HoldRightWristLocal : Inputs.HeldRightGripLocal;
 		const FVector Grip[2] =
 		{
-			WorldToComponent.TransformPosition(Inputs.bLeftHandOverride ? Inputs.LeftHandOverrideWorld : Inputs.HeldItemWorld.TransformPosition(Inputs.HeldLeftGripLocal)),
-			WorldToComponent.TransformPosition(Inputs.HeldItemWorld.TransformPosition(Inputs.HeldRightGripLocal)),
+			WorldToComponent.TransformPosition(Inputs.bLeftHandOverride ? Inputs.LeftHandOverrideWorld : Inputs.HeldItemWorld.TransformPosition(LeftWristLocal)),
+			WorldToComponent.TransformPosition(Inputs.HeldItemWorld.TransformPosition(RightWristLocal)),
 		};
 		for (int32 i = 0; i < 2; ++i)
 		{
 			const FCompactPoseBoneIndex Up = Resolve(Bones.UpperArm[i]), Low = Resolve(Bones.LowerArm[i]), Hand = Resolve(Bones.Hand[i]);
-			// Elbows hang down and a little outward.
-			const FVector Hint = CompRot.UnrotateVector(HipWorld.RotateVector(FVector(-0.3, i == 0 ? -0.55 : 0.55, -1.0)));
+			// Elbows flare out from the ribs and a little down, instead of hanging in a straight line to the grip.
+			const float Side = i == 0 ? -1.f : 1.f;
+			// Aimed elbows drop and settle back behind the grips so the forearms sit lower in the sight picture.
+			const float ElbowDrop = FMath::Lerp(0.55f, 3.15f, Inputs.AimBrace);
+			const float ElbowBack = FMath::Lerp(0.18f, 0.78f, Inputs.AimBrace);
+			const FVector Hint = CompRot.UnrotateVector(HipWorld.RotateVector(FVector(-ElbowBack, Side * 2.25, -ElbowDrop)));
+			// A grip near full arm length locks the elbow straight. Bring the shoulder forward until the
+			// elbow can stay bent, and only then close any remaining gap so the wrist stays on the grip.
+			if (Up.GetInt() != INDEX_NONE && Low.GetInt() != INDEX_NONE && Hand.GetInt() != INDEX_NONE)
+			{
+				auto Protract = [&](double ReachFrac, double MaxShift)
+				{
+					const FVector Shoulder = CSTransform(Pose, Up).GetLocation();
+					const double L1 = FVector::Dist(Shoulder, CSTransform(Pose, Low).GetLocation());
+					const double L2 = FVector::Dist(CSTransform(Pose, Low).GetLocation(), CSTransform(Pose, Hand).GetLocation());
+					const double MaxReach = (L1 + L2) * ReachFrac;
+					const FVector ToTarget = Grip[i] - Shoulder;
+					const double D = ToTarget.Size();
+					if (D > MaxReach && L1 > 1.0 && L2 > 1.0)
+					{
+						const FCompactPoseBoneIndex Clavicle = Resolve(i == 0 ? TEXT("clavicle_l") : TEXT("clavicle_r"));
+						const FVector Shift = ToTarget.GetSafeNormal() * FMath::Min(D - MaxReach + 0.4, MaxShift);
+						TranslateBoneCS(Pose, Clavicle.GetInt() != INDEX_NONE ? Clavicle : Up, Shift);
+					}
+				};
+				Protract(0.80, 22.0);
+				Protract(0.985, 24.0);
+			}
 			SolveLeg(Pose, Up, Low, Hand, Grip[i], 1.f, Hint);
+			if (Inputs.bHasHoldSeat && Hand.GetInt() != INDEX_NONE && !(i == 0 && Inputs.bLeftHandOverride))
+			{
+				OrientHandToGrip(Pose, Hand, i, Inputs, GetComponentTransform().GetRotation());
+				// Roll the forearm onto the seated hand so the wrist is not left twisted. The upper arm keeps
+				// its roll, and the hand is seated again after the forearm turns.
+				if (Low.GetInt() != INDEX_NONE)
+				{
+					const FCompactPoseBoneIndex Index1 = ResolveBone(BC, ContactFingers::ManneyBone(i, 1, 0));
+					const FCompactPoseBoneIndex Pinky1 = ResolveBone(BC, ContactFingers::ManneyBone(i, 4, 0));
+					if (Index1.GetInt() != INDEX_NONE && Pinky1.GetInt() != INDEX_NONE)
+					{
+						const FVector ForeDir = (CSTransform(Pose, Hand).GetLocation() - CSTransform(Pose, Low).GetLocation()).GetSafeNormal();
+						const FVector RefKnuckle = (RefPoseCS(BC, Pinky1).GetLocation() - RefPoseCS(BC, Index1).GetLocation()).GetSafeNormal();
+						const FVector From = CSRotation(Pose, Low).RotateVector(RefPoseCS(BC, Low).GetRotation().UnrotateVector(RefKnuckle));
+						const FVector To = CSTransform(Pose, Pinky1).GetLocation() - CSTransform(Pose, Index1).GetLocation();
+						const FVector A = ForeDir;
+						FVector FromSide = From - A * FVector::DotProduct(From, A);
+						FVector ToSide = To - A * FVector::DotProduct(To, A);
+						if (!A.IsNearlyZero() && FromSide.Normalize() && ToSide.Normalize())
+						{
+							const float Angle = FMath::Atan2(FVector::DotProduct(A, FVector::CrossProduct(FromSide, ToSide)), FVector::DotProduct(FromSide, ToSide));
+							if (FMath::Abs(Angle) > 1.e-4f) { RotateBoneCS(Pose, Low, FQuat(A, Angle)); }
+						}
+						OrientHandToGrip(Pose, Hand, i, Inputs, GetComponentTransform().GetRotation());
+						SolveLeg(Pose, Up, Low, Hand, Grip[i], 1.f, Hint);
+						OrientHandToGrip(Pose, Hand, i, Inputs, GetComponentTransform().GetRotation());
+						const FVector ForeDir2 = (CSTransform(Pose, Hand).GetLocation() - CSTransform(Pose, Low).GetLocation()).GetSafeNormal();
+						const FVector From2 = CSRotation(Pose, Low).RotateVector(RefPoseCS(BC, Low).GetRotation().UnrotateVector(RefKnuckle));
+						const FVector To2 = CSTransform(Pose, Pinky1).GetLocation() - CSTransform(Pose, Index1).GetLocation();
+						FVector FromSide2 = From2 - ForeDir2 * FVector::DotProduct(From2, ForeDir2);
+						FVector ToSide2 = To2 - ForeDir2 * FVector::DotProduct(To2, ForeDir2);
+						if (!ForeDir2.IsNearlyZero() && FromSide2.Normalize() && ToSide2.Normalize())
+						{
+							const float Angle2 = FMath::Atan2(FVector::DotProduct(ForeDir2, FVector::CrossProduct(FromSide2, ToSide2)), FVector::DotProduct(FromSide2, ToSide2));
+							if (FMath::Abs(Angle2) > 1.e-4f) { RotateBoneCS(Pose, Low, FQuat(ForeDir2, Angle2)); }
+						}
+						OrientHandToGrip(Pose, Hand, i, Inputs, GetComponentTransform().GetRotation());
+					}
+				}
+			}
 			Debug.HandTargetCS[i] = Grip[i];
 			if (Hand.GetInt() != INDEX_NONE) { Debug.HandCS[i] = CSTransform(Pose, Hand).GetLocation(); }
 		}
@@ -518,7 +725,8 @@ bool FContactAnimProxy::Evaluate(FPoseContext& Output)
 			const float W = Act.HandAlpha[i] * Act.Alpha;
 			if (W <= 0.001f) { continue; }
 			const FCompactPoseBoneIndex Up = Resolve(Bones.UpperArm[i]), Low = Resolve(Bones.LowerArm[i]), Hand = Resolve(Bones.Hand[i]);
-			const FVector Hint = CompRot.UnrotateVector(HipWorld.RotateVector(FVector(-0.3, i == 0 ? -0.55 : 0.55, -1.0)));
+			const float Side = i == 0 ? -1.f : 1.f;
+			const FVector Hint = CompRot.UnrotateVector(HipWorld.RotateVector(FVector(0.05, Side * 1.90, -0.35)));
 			SolveLeg(Pose, Up, Low, Hand, WorldToComponent.TransformPosition(Act.HandWorld[i]), W, Hint);
 			Debug.HandTargetCS[i] = WorldToComponent.TransformPosition(Act.HandWorld[i]);
 			if (Hand.GetInt() != INDEX_NONE) { Debug.HandCS[i] = CSTransform(Pose, Hand).GetLocation(); }
@@ -544,6 +752,20 @@ bool FContactAnimProxy::Evaluate(FPoseContext& Output)
 		}
 	}
 
+	// ---- catching his balance: the feet are where he put them, planted in the world or swinging to the next place ----
+	if (Stag.IsActive())
+	{
+		const FTransform WorldToComponent = GetComponentTransform().Inverse();
+		for (int32 i = 0; i < 2; ++i)
+		{
+			SolveLeg(Pose, Thigh[i], Calf[i], Foot[i], WorldToComponent.TransformPosition(Stag.FootWorld[i]), Stag.Alpha, ForwardCS);
+			// The sole stays flat (toes down in the air) however far the shin leans.
+			const FQuat Flat = (HipFrame(FRotator(-Stag.FootPitchDeg[i], 0.f, 0.f)) * StagFootCS[i]).GetNormalized();
+			const FQuat Now = CSRotation(Pose, Foot[i]);
+			RotateBoneCS(Pose, Foot[i], FQuat::Slerp(Now, Flat, Stag.Alpha) * Now.Inverse());
+		}
+	}
+
 	// ---- action feet: a foot on the wall or on the ledge, legs tucked over an obstacle ----
 	if (Act.IsActive())
 	{
@@ -562,6 +784,17 @@ bool FContactAnimProxy::Evaluate(FPoseContext& Output)
 		// A gripping hand closes around what it holds.
 		float Curl[2][5];
 		FMemory::Memcpy(Curl, Inputs.HandCurl, sizeof(Curl));
+		if (Inputs.bIdleMotion)
+		{
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				for (int32 F = 0; F < 5; ++F)
+				{
+					const float Drift = FMath::Sin(Inputs.IdleMotionTime * (0.7f + 0.13f * F) + Inputs.IdleMotionSeed + Side * 1.9f + F * 0.8f);
+					Curl[Side][F] = FMath::Clamp(Curl[Side][F] + 0.08f * Drift, 0.f, 1.f);
+				}
+			}
+		}
 		if (Act.IsActive())
 		{
 			for (int32 Side = 0; Side < 2; ++Side)
@@ -628,6 +861,9 @@ void UContactAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	if (bDriveFromCharacter)
 	{
 		FillInputsFromCharacter(DeltaSeconds);
+		// The engine runs the proxy's PreUpdate before this function, so what it copied there is last frame's: the hands reached for where the
+		// gun had been, and trailed it by a frame whenever it moved.
+		GetProxyOnGameThread<FContactAnimProxy>().Inputs = Inputs;
 	}
 }
 
@@ -653,14 +889,39 @@ void UContactAnimInstance::FillInputsFromCharacter(float DeltaSeconds)
 	In.bGrounded = M.bGrounded;
 	In.bIKEnabled = bAllowFootIK;
 	In.bHasHeldItem = C->bHasHeldItem;
+	In.AimBrace = FMath::Clamp(C->GetAimBrace(), 0.f, 1.f);
 	In.HeldItemWorld = C->HeldItemWorld;
 	In.HeldRightGripLocal = C->HeldRightGripLocal;
 	In.HeldLeftGripLocal = C->HeldLeftGripLocal;
+	In.bHasHoldSeat = C->bHasHoldSeat;
+	In.HoldLeanDeg = C->HoldLeanDeg;
+	In.HoldLeftWristLocal = C->HoldLeftWristLocal;
+	In.HoldRightWristLocal = C->HoldRightWristLocal;
+	In.HoldLeftFingerLocal = C->HoldLeftFingerLocal;
+	In.HoldLeftKnuckleLocal = C->HoldLeftKnuckleLocal;
+	In.HoldRightFingerLocal = C->HoldRightFingerLocal;
+	In.HoldRightKnuckleLocal = C->HoldRightKnuckleLocal;
+	In.HoldGuardLeft = C->HoldGuardLeft;
+	In.HoldGuardRight = C->HoldGuardRight;
+	In.HoldGuardBottom = C->HoldGuardBottom;
+	In.HoldGuardTop = C->HoldGuardTop;
+	In.HoldGripLeft = C->HoldGripLeft;
+	In.HoldGripRight = C->HoldGripRight;
+	In.HoldGripBack = C->HoldGripBack;
+	In.HoldGripFront = C->HoldGripFront;
+	In.HoldGripBottom = C->HoldGripBottom;
+	In.HoldGripTop = C->HoldGripTop;
+	In.Hold = C->Hold;
 	In.bLeftHandOverride = C->bHasLeftHandOverride;
 	In.LeftHandOverrideWorld = C->LeftHandOverrideWorld;
+	In.bLeftHandHoldsMagazine = C->bLeftHandHoldsMagazine;
+	In.LeftOverrideFingerWorld = C->LeftOverrideFingerWorld;
+	In.LeftOverrideKnuckleWorld = C->LeftOverrideKnuckleWorld;
 	FMemory::Memcpy(In.HandCurl, C->HandCurl, sizeof(In.HandCurl));
 	In.Action = C->ActionPose;
 	In.Hit = C->HitReaction;
+	In.Stagger = C->Balance.GetPose();
+	if (In.Stagger.IsActive()) { In.Speed2D = 0.f; }   // the balance controller places the feet; the walk cycle would fight it
 	if (In.Action.IsActive() && In.Action.bFreezeLocomotion)
 	{
 		In.Speed2D = 0.f;

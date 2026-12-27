@@ -40,6 +40,8 @@ public:
 	int32 ApplyImpact(const FVector& WorldPoint, const FVector& Direction, float EnergyJ);
 	/** Authority. Explosion damage uses Hopkinson–Cranz scaled distance plus face-on coupling; nothing beyond RadiusCm is touched. Returns cells destroyed (including collapse). */
 	int32 ApplyBlast(const FVector& WorldCenter, float RadiusCm, float EnergyJ);
+	/** Authority. Destroys living cells whose centres lie within RadiusCm of WorldPoint. Does not notify the building. */
+	int32 BreakCellsNear(const FVector& WorldPoint, float RadiusCm);
 
 	int32 GetCellCount() const { return Grid.X * Grid.Y * Grid.Z; }
 	int32 GetAliveCount() const;
@@ -84,6 +86,8 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float Dt) override;
 	UPROPERTY(Replicated) float EnergyJ = 0.f;
+	/** 0 = no ground crater/dirt burst (e.g. RPG hitting a house first), 0..1 = scaled scuff, 1 = full crater. */
+	UPROPERTY(Replicated) float GroundDamageScale = 1.f;
 	UPROPERTY() TObjectPtr<class UPointLightComponent> Light;
 	float Age = 0.f;
 	bool bFxPlayed = false;
@@ -99,9 +103,17 @@ namespace ContactExplosion
 		int32 StructuresHit = 0;
 	};
 	/** Authority only. EnergyJ is the TNT-equivalent energy (1 kg TNT = 4.184 MJ). */
-	CONTACTSYSTEMS_API FResult Detonate(UWorld* World, const FVector& Center, float EnergyJ, AActor* Instigator = nullptr);
+	CONTACTSYSTEMS_API FResult Detonate(UWorld* World, const FVector& Center, float EnergyJ, AActor* Instigator = nullptr, float GroundDamageScale = 1.f);
 	/** The distance (cm) at which an explosion of this energy is still able to damage a structure cell. */
 	CONTACTSYSTEMS_API float StructuralRadiusCm(float EnergyJ);
 	/** Client/listen visual: crater bowl in the ground plus flying dirt / grass / rubble chunks. */
-	CONTACTSYSTEMS_API void SpawnGroundBurst(UWorld* World, const FVector& Center, float EnergyJ);
+	CONTACTSYSTEMS_API void SpawnGroundBurst(UWorld* World, const FVector& Center, float EnergyJ, float GroundDamageScale = 1.f);
+	/** Spawns tumbling jagged translucent glass shards bursting radially from HitPoint on a shattered window pane. */
+	CONTACTSYSTEMS_API void SpawnGlassShards(UWorld* World, const FVector& PaneCenter, const FRotator& PaneRot, float HalfW, float HalfH, const FVector& HitPoint, const FVector& HitDir, float SpeedCmS);
+	/** Spawns tumbling jagged wood splinters (and optional metal hinge bits) for shotgun door breaching. */
+	CONTACTSYSTEMS_API void SpawnWoodSplinters(UWorld* World, const FVector& At, const FVector& Dir, int32 Count, float SpeedCmS, bool bIncludeMetalBits = false);
+	/** Spawns a full Chaos physics rigid-body door slab ripped off its hinges with impulse applied at HitPoint. */
+	CONTACTSYSTEMS_API void SpawnBreachedDoor(UWorld* World, const FTransform& LeafWorld, float LeafW, float LeafH, float LeafT, const FVector& HitPoint, const FVector& HitDir, float EnergyJ);
+	/** Spawns heavy tumbling physics slabs and wood/masonry debris when a damaged building's roof collapses. */
+	CONTACTSYSTEMS_API void SpawnRoofCollapse(UWorld* World, const FTransform& BuildingWorld, const FVector2D& HalfSizeCm, float RoofBaseZ, float RoofThickCm, FName RoofMat, const FVector& BlastCenter, int32 Seed);
 }

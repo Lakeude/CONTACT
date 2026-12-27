@@ -1,7 +1,7 @@
 // CONTACT - ContactSystems: what every drivable vehicle is (one table), and the geometry derived from its imported model.
 //
 // Every vehicle model in Docs/ASSETS.md that is a vehicle (not the towed howitzer) has an entry here: wheeled road vehicles, tracked
-// armour, helicopters and the propeller fighter. AContactVehicle reads the entry for its slug; positions of wheels and road wheels
+// armour, helicopters and the jet fighter. AContactVehicle reads the entry for its slug; positions of wheels and road wheels
 // come from the pivots recorded in Content/Models/<slug>.parts.json, so nothing is placed by hand on the model.
 //
 // Frames: "model frame" = the imported model's own frame in cm (X forward, Y right, Z up, origin on the ground under it).

@@ -17,38 +17,40 @@ namespace ContactVehicles
 		{
 			TArray<FSpec> V;
 
-			{   // The original truck. Its numbers are the ones the first vehicle tests were written against.
-				FSpec S = Make(TEXT("military-utility-vehicle"), TEXT("Armoured scrap truck"), EKind::Wheeled, 3500.f);
+			{   // Seats/eye measured behind the model's steering_wheel (X=56,Y=-48,Z=144); old seats sat in front of the wheel.
+				FSpec S = Make(TEXT("military-utility-vehicle"), TEXT("Armoured utility vehicle"), EKind::Wheeled, 3500.f);
 				S.SpringRateNPerM = 52000.f; S.DamperNsPerM = 6200.f; S.BrakePerWheelN = 9000.f;
-				S.BoxHalfCm = FVector(280.f, 98.f, 38.f); S.BoxCenterXCm = 0.f; S.bBoxCenterGiven = true;
-				S.bComGiven = true; S.ComNudgeCm = FVector(20.f, 0.f, -26.f);
-				S.Seats = { FVector(70, -38, 143.5f), FVector(70, 38, 143.5f), FVector(-60, -60, 143.5f), FVector(-60, 60, 143.5f) };
-				S.EyeCm = FVector(70.f, -38.f, 176.5f);
+				S.BoxHalfCm = FVector(250.f, 110.f, 55.f); S.BoxCenterXCm = 0.f; S.bBoxCenterGiven = true;
+				S.bComGiven = true; S.ComNudgeCm = FVector(10.f, 0.f, -20.f);
+				S.Seats = { FVector(12.f, -44.f, 144.f), FVector(12.f, 44.f, 144.f), FVector(-58.f, -48.f, 144.f), FVector(-58.f, 48.f, 144.f) };
+				S.EyeCm = FVector(38.f, -44.f, 178.f);
 				V.Add(S);
 			}
 			{
-				FSpec S = Make(TEXT("pickup-truck"), TEXT("Muscle car"), EKind::Wheeled, 2400.f);
+				// Seats & eye tuned for the imported lifted crew-cab pickup (5.35 m long, 2.63 m tall).
+				FSpec S = Make(TEXT("pickup-truck"), TEXT("Crew-cab pickup"), EKind::Wheeled, 2400.f);
 				S.EngineTorqueNm = 400.f; S.RedlineRpm = 5800.f; S.GovernorMS = 38.f; S.DragCdA = 1.0f; S.MaxSteerDeg = 32.f; S.ExitSideCm = 150.f;
-				S.Seats = { FVector(15, -37, 112), FVector(15, 37, 112), FVector(-45, -37, 112), FVector(-45, 37, 112) };
-				S.EyeCm = FVector(28.f, -37.f, 146.f);
+				S.Seats = { FVector(10.f, -42.f, 148.f), FVector(10.f, 42.f, 148.f), FVector(-52.f, -42.f, 148.f), FVector(-52.f, 42.f, 148.f) };
+				S.EyeCm = FVector(42.f, -42.f, 188.f);
 				V.Add(S);
 			}
 			{
-				FSpec S = Make(TEXT("offroad-4x4"), TEXT("Tow truck"), EKind::Wheeled, 2000.f);
+				// Seats behind steering_wheel (X=17,Y=-37,Z=106); eye aimed through glass_windshield (X=42).
+				FSpec S = Make(TEXT("offroad-4x4"), TEXT("Mid-size SUV"), EKind::Wheeled, 2000.f);
 				S.EngineTorqueNm = 330.f; S.RedlineRpm = 5800.f; S.GovernorMS = 33.f; S.DragCdA = 1.2f; S.MaxSteerDeg = 34.f; S.TyreFriction = 1.15f; S.ExitSideCm = 150.f;
-				S.Seats = { FVector(-25, -44, 108), FVector(-25, 44, 108), FVector(-110, -40, 108), FVector(-110, 40, 108) };
-				S.EyeCm = FVector(-12.f, -44.f, 146.f);
+				S.Seats = { FVector(-28.f, -40.f, 100.f), FVector(-28.f, 40.f, 100.f), FVector(-115.f, -40.f, 100.f), FVector(-115.f, 40.f, 100.f) };
+				S.EyeCm = FVector(8.f, -40.f, 140.f);
 				V.Add(S);
 			}
 			{
-				FSpec S = Make(TEXT("ambulance"), TEXT("Fire engine"), EKind::Wheeled, 3800.f);
+				FSpec S = Make(TEXT("ambulance"), TEXT("Ambulance"), EKind::Wheeled, 3800.f);
 				S.EngineTorqueNm = 500.f; S.GovernorMS = 31.f; S.DragCdA = 2.8f; S.MaxSteerDeg = 30.f;
 				S.Seats = { FVector(215, -45, 128), FVector(215, 45, 128), FVector(-60, -70, 140), FVector(-60, 70, 140) };
 				S.EyeCm = FVector(235.f, -45.f, 172.f);
 				V.Add(S);
 			}
 			{
-				FSpec S = Make(TEXT("semi-truck"), TEXT("Cement mixer"), EKind::Wheeled, 22000.f);
+				FSpec S = Make(TEXT("semi-truck"), TEXT("Semi truck and trailer"), EKind::Wheeled, 22000.f);
 				S.EngineTorqueNm = 2400.f; S.IdleRpm = 700.f; S.RedlineRpm = 2600.f; S.GovernorMS = 25.f; S.DragCdA = 5.5f; S.MaxSteerDeg = 24.f;
 				S.Gears = { 6.0f, 3.6f, 2.3f, 1.55f, 1.0f }; S.FinalDrive = 4.0f; S.TyreFriction = 1.0f; S.ExitSideCm = 230.f;
 				S.Seats = { FVector(640, -45, 195), FVector(640, 45, 195) };
@@ -72,33 +74,37 @@ namespace ContactVehicles
 			}
 			{
 				FSpec S = Make(TEXT("light-helicopter"), TEXT("Light helicopter"), EKind::Helicopter, 1500.f);
-				S.BoxHalfCm = FVector(250.f, 85.f, 85.f); S.BoxCenterXCm = -20.f; S.bBoxCenterGiven = true;
-				S.ClimbMS = 6.f; S.MaxTiltDeg = 24.f; S.YawRateDegS = 80.f; S.RotorSpinUpS = 5.f; S.ExitSideCm = 190.f;
-				S.Seats = { FVector(95, -38, 112), FVector(95, 38, 112), FVector(-5, -38, 112), FVector(-5, 38, 112) };
-				S.EyeCm = FVector(125.f, -38.f, 158.f);
+				S.BoxHalfCm = FVector(340.f, 110.f, 100.f); S.BoxCenterXCm = 0.f; S.bBoxCenterGiven = true;
+				S.ClimbMS = 6.f; S.MaxTiltDeg = 24.f; S.YawRateDegS = 80.f; S.RotorSpinUpS = 5.f; S.ExitSideCm = 220.f;
+				// Tandem cockpit for imported Mil Mi-24 Hind (nose +X, scaled ~15.7 m overall).
+				S.Seats = { FVector(280, 0, 178), FVector(415, 0, 138), FVector(90, -52, 128), FVector(90, 52, 128) };
+				S.EyeCm = FVector(305.f, 0.f, 224.f);
 				V.Add(S);
 			}
 			{
 				FSpec S = Make(TEXT("utility-helicopter"), TEXT("Utility helicopter"), EKind::Helicopter, 5200.f);
-				S.BoxHalfCm = FVector(420.f, 120.f, 110.f); S.BoxCenterXCm = 30.f; S.bBoxCenterGiven = true;
-				S.ClimbMS = 5.f; S.MaxTiltDeg = 20.f; S.YawRateDegS = 60.f; S.RotorSpinUpS = 8.f; S.ExitSideCm = 230.f;
-				S.Seats = { FVector(270, -45, 150), FVector(270, 45, 150), FVector(150, -70, 125), FVector(150, 70, 125),
-					FVector(40, -70, 125), FVector(40, 70, 125), FVector(-60, -70, 125), FVector(-60, 70, 125) };
-				S.EyeCm = FVector(300.f, -45.f, 192.f);
+				S.BoxHalfCm = FVector(460.f, 130.f, 120.f); S.BoxCenterXCm = 0.f; S.bBoxCenterGiven = true;
+				S.ClimbMS = 5.f; S.MaxTiltDeg = 20.f; S.YawRateDegS = 60.f; S.RotorSpinUpS = 8.f; S.ExitSideCm = 250.f;
+				// Seats & eye matched to helijah's 4K PBR UH-60 Black Hawk (seat at +572 cm, panel top at 175 cm, right-seat PIC).
+				S.Seats = { FVector(572, 52, 168), FVector(572, -52, 168), FVector(340, -64, 146), FVector(340, 64, 146),
+					FVector(230, -64, 146), FVector(230, 64, 146), FVector(120, -64, 146), FVector(120, 64, 146) };
+				S.EyeCm = FVector(585.f, 52.f, 208.f);
 				V.Add(S);
 			}
 			{
-				FSpec S = Make(TEXT("vintage-prop-fighter"), TEXT("Stealth fighter"), EKind::Aircraft, 3600.f);
-				S.BoxHalfCm = FVector(420.f, 60.f, 50.f); S.BoxCenterXCm = -100.f; S.bBoxCenterGiven = true;
+				// The slug is historical: the model it loads is the delta-wing jet fighter (16.2 m long, 10.1 m span), not a propeller aeroplane.
+				FSpec S = Make(TEXT("vintage-prop-fighter"), TEXT("Delta-wing fighter"), EKind::Aircraft, 3600.f);
+				S.BoxHalfCm = FVector(700.f, 110.f, 95.f); S.BoxCenterXCm = 160.f; S.bBoxCenterGiven = true;   // the fuselage, not the wings
 				S.ClearanceCm = 70.f; S.ThrustN = 15000.f; S.WingAreaM2 = 21.f; S.Cl0 = 0.70f; S.MaxSteerDeg = 28.f; S.TyreFriction = 0.9f; S.ExitSideCm = 200.f;
 				S.BrakePerWheelN = 5000.f; S.SpringRateNPerM = 0.f;
-				S.Seats = { FVector(-175, 0, 138) };
-				S.EyeCm = FVector(-165.f, 0.f, 188.f);
+				S.Seats = { FVector(440, 0, 175) };
+				S.EyeCm = FVector(470.f, 0.f, 225.f);   // under the canopy glass (205-283 cm in the model frame)
 				S.IdleRpm = 900.f; S.RedlineRpm = 2700.f;
-				FWheelDef L; L.Pivot = NAME_None; L.ModelCm = FVector(-10, -172, 48); L.RadiusCm = 48.f; L.LoadShare = 0.45f;
-				FWheelDef R = L; R.ModelCm.Y = 172.f;
-				FWheelDef T; T.ModelCm = FVector(-481, 0, 22); T.RadiusCm = 22.f; T.bSteer = true; T.LoadShare = 0.10f;
-				S.ExplicitWheels = { L, R, T };
+				// Tricycle gear read off the model's gear_main_L/R and gear_nose nodes; the nose leg steers and carries a tenth of the weight.
+				FWheelDef L; L.Pivot = NAME_None; L.ModelCm = FVector(-100, -86, 35); L.RadiusCm = 35.f; L.LoadShare = 0.45f;
+				FWheelDef R = L; R.ModelCm.Y = 86.f;
+				FWheelDef Nose; Nose.ModelCm = FVector(526, 0, 28); Nose.RadiusCm = 28.f; Nose.bSteer = true; Nose.LoadShare = 0.10f;
+				S.ExplicitWheels = { L, R, Nose };
 				V.Add(S);
 			}
 			return V;
@@ -158,7 +164,17 @@ namespace ContactVehicles
 				bool bFront, bTrailer; int32 Side;
 				if (IsWheelNode(N, Spec.Kind, bFront, bTrailer, Side))
 				{
-					FWheelDef W; W.Pivot = N.Name; W.ModelCm = N.PivotCm; W.RadiusCm = FMath::Max(20.f, static_cast<float>(N.PivotCm.Z)); W.Side = Side;
+					FWheelDef W; W.Pivot = N.Name; W.ModelCm = N.PivotCm; W.Side = Side;
+					// Prefer the tyre mesh bounds for radius; pivot Z is only a fallback (axle height).
+					W.RadiusCm = FMath::Max(20.f, static_cast<float>(N.PivotCm.Z));
+					const FName MeshName(*(N.Name.ToString() + TEXT("_mesh")));
+					if (const FContactModelNode* MeshN = Def.Find(MeshName))
+					{
+						const float Dx = MeshN->BoundsMaxCm.X - MeshN->BoundsMinCm.X;
+						const float Dz = MeshN->BoundsMaxCm.Z - MeshN->BoundsMinCm.Z;
+						const float Rad = 0.5f * FMath::Max(Dx, Dz);
+						if (Rad > 15.f) { W.RadiusCm = FMath::Clamp(Rad, 20.f, 90.f); }
+					}
 					W.bSteer = Spec.Kind == EKind::Wheeled && bFront;
 					W.bDriven = Spec.Kind == EKind::Tracked || (!bFront);
 					G.Wheels.Add(W);

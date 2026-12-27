@@ -14,7 +14,7 @@ using namespace ContactVehicles;
 
 namespace
 {
-	constexpr float Gravity = 9.81f;
+	constexpr float GravityMs2 = 9.81f;
 }
 
 void AContactVehicle::StepPhysics(float Dt)
@@ -59,7 +59,7 @@ void AContactVehicle::StepWheels(float Dt, float DriveForceN, float EffBrake, fl
 
 	int32 DrivenGrounded = 0;
 	for (const FWheel& W : Wheels) { if (W.bDriven && W.bGrounded) { ++DrivenGrounded; } }
-	const float TrackTractionN = Spec->TrackTractionN > 0.f ? Spec->TrackTractionN : 0.35f * Mass * Gravity;
+	const float TrackTractionN = Spec->TrackTractionN > 0.f ? Spec->TrackTractionN : 0.35f * Mass * GravityMs2;
 
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(ContactVehicle), false, this);
 	for (FWheel& W : Wheels)
@@ -229,7 +229,7 @@ void AContactVehicle::StepHelicopter(float Dt)
 		* ContactFlight::ThrustEnvironmentFactor(H, static_cast<float>(Vel.Z), AglM, HorizSpeed, RotorRadiusM)
 		* ContactFlight::RotorHealthFactor(RotorHealth), 2.8f);
 	ThrustOverWeightNow = FMath::FInterpTo(ThrustOverWeightNow, Wanted, Dt, 1.f / FMath::Max(H.ThrustLagS, 0.02f));
-	Chassis->AddForce(Up * (ThrustOverWeightNow * Mass * Gravity) * 100.f);
+	Chassis->AddForce(Up * (ThrustOverWeightNow * Mass * GravityMs2) * 100.f);
 
 	// ---- cyclic and pedals: body-rate commands, authority grows with rotor speed squared (none without the rotor) ----
 	float Authority = Nr >= H.ControlMinRotorFraction ? Nr * Nr : 0.f;

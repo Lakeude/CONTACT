@@ -17,6 +17,7 @@
 #include "ContactRoles.h"
 #include "ContactVehicleSpec.h"
 #include "ContactBuild.h"
+#include "ContactLogistics.h"
 #include "ContactPlayerController.h"
 #include "Engine/GameInstance.h"
 #include "Misc/DateTime.h"
@@ -50,18 +51,21 @@
 #include "Brushes/SlateColorBrush.h"
 
 #define USE_KIT using ContactUIKit::Amber; using ContactUIKit::Red; using ContactUIKit::Green; using ContactUIKit::PlayClick; using ContactUIKit::Heading; using ContactUIKit::Section; using ContactUIKit::Plate; using ContactUIKit::FramePlate; using ContactUIKit::BigButton; using ContactUIKit::GhostButton; using ContactUIKit::LiveLabel; using ContactUIKit::Rule;
+
+// The ink, the type and the plain label are the kit's, not this file's: a second set here reads the same but is a different symbol, and
+// any translation unit that also pulls the kit in wholesale (ContactDeploy, ContactReplayController) then cannot tell the two apart.
+// Keep this file out of the CONTACT unity blob (adaptive build) so those usings do not collide.
+using ContactUIKit::Ink;
+using ContactUIKit::Dim;
+using ContactUIKit::Font;
+using ContactUIKit::Label;
+
 namespace
 {
-	const FLinearColor Ink(0.92f, 0.93f, 0.90f), Dim(0.55f, 0.58f, 0.55f), Accent(0.42f, 0.52f, 0.26f), Idle(0.10f, 0.115f, 0.11f), Hot(0.30f, 0.38f, 0.19f);
+	const FLinearColor Accent(0.42f, 0.52f, 0.26f), Idle(0.10f, 0.115f, 0.11f), Hot(0.30f, 0.38f, 0.19f);
 
 	const FSlateBrush* PanelBrush() { static FSlateColorBrush B(FLinearColor(0.015f, 0.02f, 0.02f, 0.80f)); return &B; }
 	const FSlateBrush* DimBrush() { static FSlateColorBrush B(FLinearColor(0.f, 0.f, 0.f, 0.55f)); return &B; }
-	FSlateFontInfo Font(int32 Size, bool bBold = false) { return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size); }
-
-	TSharedRef<SWidget> Label(const FString& Text, int32 Size = 16, FLinearColor Color = Ink, bool bBold = false)
-	{
-		return SNew(STextBlock).Text(FText::FromString(Text)).Font(Font(Size, bBold)).ColorAndOpacity(FSlateColor(Color));
-	}
 
 	TSharedRef<SWidget> Button(const FString& Text, TFunction<void()> Click, TFunction<bool()> Selected = nullptr, float MinWidth = 0.f)
 	{
@@ -212,7 +216,7 @@ namespace ContactUI
 		}
 		auto ResIndex = [S, Resolutions]() { const FIntPoint Now = S->GetScreenResolution(); return Resolutions.IndexOfByKey(Now); };
 		TArray<TPair<FString, TFunction<void()>>> Quality;
-		static const TCHAR* QNames[] = { TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Epic"), TEXT("Cinematic") };
+		static const TCHAR* QNames[] = { TEXT("Performance"), TEXT("Balanced"), TEXT("High"), TEXT("Ultra Realism"), TEXT("Cinematic") };
 		for (int32 i = 0; i < 5; ++i) { Quality.Add({ QNames[i], [S, i]() { S->SetOverallScalabilityLevel(i); S->ApplySettings(false); } }); }
 		// Per-area quality (the overall level above sets all of these; each can then be moved on its own).
 		auto Levels = [S](TFunction<void(int32)> Set, bool bWithCinematic) {
@@ -311,7 +315,7 @@ namespace ContactUI
 		Add(PageVideo, ChoiceRow(TEXT("Post-processing"), Post, [S]() { return S->GetPostProcessingQuality(); }));
 		Add(PageVideo, ChoiceRow(TEXT("Effects (dust, smoke, fire, sparks)"), Fx, [S]() { return FMath::Clamp(S->EffectsQuality, 0, 3); }));
 		Add(PageVideo, ContactUIKit::Section(TEXT("Picture")), 16);
-		Add(PageVideo, ChoiceRow(TEXT("Camera picture (Clean = sharp default; Footage = grain, blocks, banding)"), Look, [S]() { return FMath::Clamp(S->CameraLook, 0, 2); }), 10);
+		Add(PageVideo, ChoiceRow(TEXT("Camera picture (Natural = bodycam default; Footage = grain, blocks, banding)"), Look, [S]() { return FMath::Clamp(S->CameraLook, 0, 2); }), 10);
 		Add(PageVideo, CheckRow(TEXT("Vertical sync"), [S]() { return S->IsVSyncEnabled(); }, [S](bool b) { S->SetVSyncEnabled(b); S->ApplySettings(false); }));
 		Add(PageVideo, ChoiceRow(TEXT("Frame-rate limit"), Limit, [S]() { const float L = S->GetFrameRateLimit(); return L <= 0.f ? 3 : (L <= 30.f ? 0 : (L <= 60.f ? 1 : 2)); }));
 		Add(PageVideo, CheckRow(TEXT("Show frame rate"), [S]() { return S->bShowFps; }, [S](bool b) { S->bShowFps = b; if (GEngine && GEngine->GameViewport) { GEngine->Exec(GEngine->GameViewport->GetWorld(), b ? TEXT("stat fps") : TEXT("stat none")); } }));
@@ -437,10 +441,6 @@ void AContactMenuController::BeginPlay()
 	OrbitCamera = World->SpawnActor<ACameraActor>(OrbitCenter + FVector(6000, 0, 500), FRotator::ZeroRotator, P);
 	if (OrbitCamera) { OrbitCamera->GetCameraComponent()->SetFieldOfView(52.f); SetViewTarget(OrbitCamera); }
 
-	// The first map on the list is the one selected on the Deploy page.
-	for (const ContactMaps::FMapInfo& M : ContactMaps::Maps()) { if (!M.bTest && M.bScenery && ContactMaps::GetLayout(M.Id).bMassive) { SelectedMap = M.Id; break; } }
-	if (const UContactUserSettings* S = UContactUserSettings::Get()) { ViewedRole = static_cast<uint8>(ContactRoles::FromId(S->Role, EContactRole::Rifleman)); }
-
 	FString PageArg, ReplayName;
 	if (FParse::Value(FCommandLine::Get(), TEXT("-ContactPlayReplay="), ReplayName) && !ReplayName.IsEmpty())
 	{
@@ -451,7 +451,7 @@ void AContactMenuController::BeginPlay()
 		if (PageArg.Equals(TEXT("settings"), ESearchCase::IgnoreCase)) { ShowPage(EMenuPage::Settings); }
 		else if (PageArg.Equals(TEXT("join"), ESearchCase::IgnoreCase)) { ShowPage(EMenuPage::Join); }
 		else if (PageArg.Equals(TEXT("replays"), ESearchCase::IgnoreCase)) { ShowPage(EMenuPage::Replays); }
-		else { ShowPage(EMenuPage::Deploy); }
+		else { ShowPage(EMenuPage::Play); }
 	}
 	else { ShowMain(); }
 
@@ -508,15 +508,29 @@ void AContactMenuController::JoinAddress(const FString& Address)
 	if (!Address.IsEmpty()) { ClientTravel(Address + (Address.Contains(TEXT("?")) ? TEXT("") : *FString::Printf(TEXT("?Faction=%s"), *Country)), TRAVEL_Absolute); }
 }
 
-void AContactMenuController::PlayMap(const FString& MapPath)
+void AContactMenuController::PlayMap(const FString& MapPath, bool bMapVote)
 {
 	const UContactUserSettings* S = UContactUserSettings::Get();
 	const FString Country = ContactFactions::Get(S ? S->Faction : 0).Id.ToString();
-	Travel(MapPath + FString::Printf(TEXT("?Faction=%s"), *Country) + (bHostNext ? TEXT("?listen") : TEXT("")));
+	FString Opts = FString::Printf(TEXT("?Faction=%s"), *Country);
+	if (bHostNext) { Opts += TEXT("?listen"); }
+	if (bMapVote) { Opts += TEXT("?MapVote"); }
+	Travel(MapPath + Opts);
+}
+
+void AContactMenuController::HostMatch()
+{
+	const ContactMaps::FMapInfo* First = nullptr;
+	for (const ContactMaps::FMapInfo& M : ContactMaps::Maps())
+	{
+		if (!M.bTest && M.bScenery && ContactMaps::GetLayout(M.Id).bMassive) { First = &M; break; }
+	}
+	if (!First) { for (const ContactMaps::FMapInfo& M : ContactMaps::Maps()) { if (!M.bTest && M.bScenery) { First = &M; break; } } }
+	if (First) { bHostNext = true; PlayMap(First->Path, true); }
 }
 
 void AContactMenuController::ShowSettings() { ShowPage(EMenuPage::Settings); }
-void AContactMenuController::ShowMain() { ShowPage(EMenuPage::Deploy); }
+void AContactMenuController::ShowMain() { ShowPage(EMenuPage::Play); }
 
 namespace
 {
@@ -563,12 +577,13 @@ void AContactMenuController::BuildShell()
 		[ SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth()[ Label(TEXT("CONTACT"), 74, Ink, true) ]
 			+ SHorizontalBox::Slot().AutoWidth()[ Label(TEXT("!"), 74, Amber, true) ] ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(4, 0, 0, 0)[ Label(TEXT("CHEST-CAMERA MILITARY SIMULATION"), 14, Dim) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 14, 0, 22)[ SNew(SBox).WidthOverride(120.f)[ Rule(Amber, 3.f) ] ]
-		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("01"), TEXT("DEPLOY"), TEXT("pick a map, country and role"), [](AContactMenuController* C) { C->ShowPage(EMenuPage::Deploy); }, IsPage(EMenuPage::Deploy)) ]
-		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("02"), TEXT("JOIN GAME"), TEXT("connect to a server"), [](AContactMenuController* C) { C->ShowPage(EMenuPage::Join); }, IsPage(EMenuPage::Join)) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(4, 0, 0, 0)[ Label(TEXT("LARGE-SCALE MILITARY SIMULATION"), 14, Dim) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0)[ Label(TEXT("Chest-camera. Hours-long fights. Human players only."), 12, Amber) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 14, 0, 22)[ SNew(SBox).WidthOverride(160.f)[ Rule(Amber, 3.f) ] ]
+		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("01"), TEXT("PLAY"), TEXT("host a match — vote the map, then deploy"), [](AContactMenuController* C) { C->ShowPage(EMenuPage::Play); }, IsPage(EMenuPage::Play)) ]
+		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("02"), TEXT("JOIN"), TEXT("connect to a hosted server"), [](AContactMenuController* C) { C->ShowPage(EMenuPage::Join); }, IsPage(EMenuPage::Join)) ]
 		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("03"), TEXT("REPLAYS"), TEXT("watch a recorded match"), [](AContactMenuController* C) { C->ShowPage(EMenuPage::Replays); }, IsPage(EMenuPage::Replays)) ]
-		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("04"), TEXT("TEST RANGE"), TEXT("camera sandbox with unarmed non-combatant dummies"), [](AContactMenuController* C) { C->PlayMap(TEXT("/Game/Maps/L_Test")); }, [](const AContactMenuController*) { return false; }) ]
+		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("04"), TEXT("TEST RANGE"), TEXT("camera sandbox with unarmed non-combatant dummies"), [](AContactMenuController* C) { C->PlayMap(TEXT("/Game/Maps/L_Test"), false); }, [](const AContactMenuController*) { return false; }) ]
 		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("05"), TEXT("SETTINGS"), TEXT("video, audio, key bindings"), [](AContactMenuController* C) { C->ShowPage(EMenuPage::Settings); }, IsPage(EMenuPage::Settings)) ]
 		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("06"), TEXT("QUIT"), TEXT(""), [](AContactMenuController* C) { C->ConsoleCommand(TEXT("quit")); }, [](const AContactMenuController*) { return false; }) ]
 		+ SVerticalBox::Slot().FillHeight(1.f)[ SNew(SBox) ];
@@ -592,68 +607,21 @@ void AContactMenuController::ShowPage(EMenuPage NewPage)
 	TSharedRef<SWidget> Content = SNullWidget::NullWidget;
 	switch (NewPage)
 	{
-	case EMenuPage::Deploy: Content = MakeDeployPage(); break;
+	case EMenuPage::Play: Content = MakePlayPage(); break;
 	case EMenuPage::Join: Content = MakeJoinPage(); break;
 	case EMenuPage::Replays: Content = MakeReplaysPage(); break;
 	case EMenuPage::Settings:
-		Content = ContactUI::MakeSettingsPanel([Self]() { if (Self.IsValid()) { Self->ShowPage(EMenuPage::Deploy); } });
+		Content = ContactUI::MakeSettingsPanel([Self]() { if (Self.IsValid()) { Self->ShowPage(EMenuPage::Play); } });
 		break;
 	}
 	if (PageHolder.IsValid()) { PageHolder->SetContent(SNew(SBox).HAlign(HAlign_Left).VAlign(VAlign_Center)[ Content ]); }
 }
 
-TSharedRef<SWidget> AContactMenuController::MakeDeployPage()
+TSharedRef<SWidget> AContactMenuController::MakePlayPage()
 {
 	USE_KIT
 	TWeakObjectPtr<AContactMenuController> Self(this);
 
-	// --- the maps ---
-	TSharedRef<SHorizontalBox> Cards = SNew(SHorizontalBox);
-	// The massive maps first, then the small ones (the firing range and the open wilderness).
-	TArray<const ContactMaps::FMapInfo*> Ordered;
-	for (int32 Pass = 0; Pass < 2; ++Pass) { for (const ContactMaps::FMapInfo& Info : ContactMaps::Maps()) { if (!Info.bTest && (Pass == 0) == (Info.bScenery && ContactMaps::GetLayout(Info.Id).bMassive)) { Ordered.Add(&Info); } } }
-	for (const ContactMaps::FMapInfo* MapPtr : Ordered)
-	{
-		const ContactMaps::FMapInfo& M = *MapPtr;
-		const FName Id = M.Id;
-		TSharedRef<SClickable> Card = SNew(SClickable)
-			.Selected_Lambda([Self, Id]() { const AContactMenuController* C = Self.Get(); return C && C->SelectedMap == Id; })
-			.OnClicked(FSimpleDelegate::CreateLambda([Self, Id]() { PlayClick(); if (AContactMenuController* C = Self.Get()) { C->SelectedMap = Id; } }));
-		Card->SetContent(SNew(SBox).Padding(FMargin(16, 12, 12, 12))
-			[ SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()[ Label(FString(M.Title).ToUpper(), 17, Ink, true) ]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 0)[ Label(ContactMaps::GetLayout(Id).bMassive ? FString::Printf(TEXT("%.1f km between bases"), BaseGapKm(Id)) : FString(TEXT("small map")), 12, Amber, true) ] ]);
-		Cards->AddSlot().FillWidth(1.f).Padding(0, 0, 6, 0)[ Card ];
-	}
-
-	// --- the sketch and what it says ---
-	TSharedRef<SWidget> Sketch = SNew(SHorizontalBox)
-		+ SHorizontalBox::Slot().AutoWidth()
-		[ SNew(SMapSketch).Width(560.f).Height(260.f).MapId_Lambda([Self]() { const AContactMenuController* C = Self.Get(); return C ? C->SelectedMap : FName(); }) ]
-		+ SHorizontalBox::Slot().FillWidth(1.f).Padding(18, 0, 0, 0)
-		[ SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[ LiveLabel([Self]() { const AContactMenuController* C = Self.Get(); const ContactMaps::FMapInfo* I = C ? ContactMaps::FindMap(C->SelectedMap) : nullptr; return I ? FString(I->Title) : FString(); }, 22, Ink, true) ]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0)
-			[ SNew(STextBlock).AutoWrapText(true).Font(Font(13)).ColorAndOpacity(FSlateColor(Dim))
-				.Text_Lambda([Self]() { const AContactMenuController* C = Self.Get(); const ContactMaps::FMapInfo* I = C ? ContactMaps::FindMap(C->SelectedMap) : nullptr; return FText::FromString(I ? FString(I->Blurb) : FString()); }) ]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)
-			[ LiveLabel([Self]()
-				{
-					const AContactMenuController* C = Self.Get();
-					if (!C) { return FString(); }
-					const ContactMaps::FLayout& L = ContactMaps::GetLayout(C->SelectedMap);
-					int32 Heli = 0, Planes = 0, Ground = 0;
-					for (const ContactMaps::FRide& R : L.Rides)
-					{
-						const ContactVehicles::FSpec* S = ContactVehicles::Find(R.Slug);
-						if (!S) { continue; }
-						if (S->Kind == ContactVehicles::EKind::Helicopter) { ++Heli; } else if (S->Kind == ContactVehicles::EKind::Aircraft) { ++Planes; } else { ++Ground; }
-					}
-					if (!L.bMassive) { return FString(TEXT("A small map: you can cross it on foot.")); }
-					return FString::Printf(TEXT("%d places on the map\n%d ground vehicles, %d helicopters, %d aircraft\nBases %.1f km apart: you will not walk it."), L.Sites.Num(), Ground, Heli, Planes, BaseGapKm(C->SelectedMap));
-				}, 13, Ink) ] ];
-
-	// --- the country ---
 	TSharedRef<SHorizontalBox> Flags = SNew(SHorizontalBox);
 	for (int32 i = 0; i < ContactFactions::Count(); ++i)
 	{
@@ -662,58 +630,81 @@ TSharedRef<SWidget> AContactMenuController::MakeDeployPage()
 			TAttribute<bool>::CreateLambda([i]() { const UContactUserSettings* S = UContactUserSettings::Get(); return S && ContactFactions::Sanitise(S->Faction) == i; }), 58.f) ];
 	}
 
-	// --- the role and its kit ---
-	TSharedRef<SBox> KitHolder = SNew(SBox);
-	KitHolder->SetContent(ContactUI::MakeKitDetail(static_cast<EContactRole>(ViewedRole)));
-	TWeakPtr<SBox> WeakKit = KitHolder;
-	TSharedRef<SWidget> Roles = ContactUI::MakeRoleList(
-		[]() { const UContactUserSettings* S = UContactUserSettings::Get(); return ContactRoles::FromId(S ? S->Role : FString(), EContactRole::Rifleman); },
-		[](EContactRole R, FString* Why) { return ContactRoles::CanChoose(R, false, Why); },   // squad leader is only unlocked in a match, by making a squad
-		[Self, WeakKit](EContactRole R)
-		{
-			if (AContactMenuController* C = Self.Get()) { C->ViewedRole = static_cast<uint8>(R); }
-			if (TSharedPtr<SBox> K = WeakKit.Pin()) { K->SetContent(ContactUI::MakeKitDetail(R)); }
-			if (ContactRoles::CanChoose(R, false)) { if (UContactUserSettings* S = UContactUserSettings::Get()) { S->Role = ContactRoles::Get(R).Id.ToString(); S->SaveSettings(); } }
-		},
-		[Self]() { const AContactMenuController* C = Self.Get(); return C ? static_cast<EContactRole>(C->ViewedRole) : EContactRole::Rifleman; });
-
-	TSharedRef<SVerticalBox> Col = SNew(SVerticalBox);
-	auto Add = [&Col](TSharedRef<SWidget> W, float Top = 0.f) { Col->AddSlot().AutoHeight().Padding(0, Top, 0, 0)[ W ]; };
-	Add(Label(TEXT("DEPLOY"), 34, Ink, true));
-	Add(Label(TEXT("Choose where, who for and what you carry. Bases are kilometres apart: vehicles and helicopters are how you get there."), 13, Dim), 2);
-	Add(Heading(TEXT("Map")), 14);
-	Add(Cards, 8);
-	Add(Sketch, 8);
-	Add(Heading(TEXT("Country")), 16);
-	Add(Flags, 8);
-	Add(SNew(STextBlock).Font(Font(12)).ColorAndOpacity(FSlateColor(Dim)).Text_Lambda([]()
+	TSharedRef<SHorizontalBox> MapCards = SNew(SHorizontalBox);
+	int32 CardIdx = 0;
+	for (const ContactMaps::FMapInfo& M : ContactMaps::Maps())
 	{
-		const UContactUserSettings* S = UContactUserSettings::Get();
-		const FContactFaction& F = ContactFactions::Get(S ? S->Faction : 0);
-		return FText::FromString(FString::Printf(TEXT("%s: you start at the %s end of the map"), F.Name, F.Side == 0 ? TEXT("west") : TEXT("east")));
-	}), 6);
-	Add(Heading(TEXT("Loadout")), 16);
-	Add(SNew(SHorizontalBox)
-		+ SHorizontalBox::Slot().AutoWidth().Padding(0, 8, 22, 0)[ SNew(SBox).WidthOverride(360.f)[ Roles ] ]
-		+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0, 8, 0, 0)[ KitHolder ]);
-	Add(Label(TEXT("Squad leader unlocks in a match: press L, make a squad, then pick it. Everyone else is free to take any other role."), 12, Dim), 8);
+		if (M.bTest || !M.bScenery) { continue; }
+		const FName Id = M.Id;
+		const double Gap = BaseGapKm(Id);
+		const FString Tag = ContactMaps::GetLayout(Id).bMassive
+			? FString::Printf(TEXT("%.1f km"), Gap)
+			: TEXT("SECTOR");
+		TSharedRef<SWidget> Card = SNew(SBorder)
+			.BorderImage(ContactUIKit::White())
+			.BorderBackgroundColor(FLinearColor(0.24f, 0.29f, 0.32f, 0.55f))
+			.Padding(FMargin(1.f))
+			[
+				SNew(SBorder)
+				.BorderImage(ContactUIKit::White())
+				.BorderBackgroundColor(FLinearColor(0.018f, 0.024f, 0.030f, 0.92f))
+				.Padding(FMargin(10.f, 10.f))
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(SBox).HeightOverride(140.f)
+						[ SNew(SMapSketch).MapId(Id).Width(240.f).Height(140.f) ]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[ Label(FString(M.Title).ToUpper(), 14, Ink, true) ]
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Label(Tag, 10, Amber, true) ]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 0)
+					[ SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(M.Blurb)).Font(Font(11)).ColorAndOpacity(FSlateColor(Dim)) ]
+				]
+			];
+		MapCards->AddSlot().FillWidth(1.f).Padding(CardIdx == 0 ? 0.f : 10.f, 0.f, 0.f, 0.f)[ Card ];
+		++CardIdx;
+	}
 
-	TSharedRef<SWidget> Footer = SNew(SHorizontalBox)
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-		[ Chip(TEXT("HOST FOR OTHER PLAYERS"), FSimpleDelegate::CreateLambda([Self]() { PlayClick(); if (AContactMenuController* C = Self.Get()) { C->bHostNext = !C->bHostNext; } }),
-			TAttribute<bool>::CreateLambda([Self]() { const AContactMenuController* C = Self.Get(); return C && C->bHostNext; }), 230.f) ]
-		+ SHorizontalBox::Slot().FillWidth(1.f)[ SNew(SBox) ]
-		+ SHorizontalBox::Slot().AutoWidth()[ BigButton(TEXT("Deploy  >"), [Self]()
-			{
-				AContactMenuController* C = Self.Get();
-				const ContactMaps::FMapInfo* I = C ? ContactMaps::FindMap(C->SelectedMap) : nullptr;
-				if (I) { C->PlayMap(I->Path); }
-			}, 260.f) ];
-
-	return SNew(SBox).MaxDesiredHeight(780.f)
-		[ Plate(SNew(SVerticalBox)
-			+ SVerticalBox::Slot().FillHeight(1.f)[ SNew(SScrollBox) + SScrollBox::Slot()[ Col ] ]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 0)[ Footer ], FMargin(30, 22)) ];
+	return SNew(SBox).WidthOverride(920.f)
+		[ FramePlate(SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[ Label(TEXT("PLAY"), 34, Ink, true) ]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom).Padding(14, 0, 0, 5)[ Label(TEXT("HOST OPERATION"), 12, Amber, true) ]
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 0)
+			[ Label(TEXT("Enter a match. Players vote on the battlefield (>50% majority auto-picks), then pick role and loadout on the deploy screen."), 12, Dim) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 18, 0, 0)[ Heading(TEXT("Your country")) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)[ Flags ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0)[ SNew(STextBlock).Font(Font(12)).ColorAndOpacity(FSlateColor(Dim)).Text_Lambda([]()
+				{
+					const UContactUserSettings* S = UContactUserSettings::Get();
+					const FContactFaction& F = ContactFactions::Get(S ? S->Faction : 0);
+					return FText::FromString(FString::Printf(TEXT("%s — you start at the %s end of the map"), F.Name, F.Side == 0 ? TEXT("west") : TEXT("east")));
+				}) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 20, 0, 0)[ Heading(TEXT("Maps in the rotation")) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)[ MapCards ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 16, 0, 0)[ Rule(FLinearColor(Amber.R, Amber.G, Amber.B, 0.28f), 1.f) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 14, 0, 0)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[ BigButton(TEXT("Host match  >"), [Self]() { if (AContactMenuController* C = Self.Get()) { C->HostMatch(); } }, 260.f) ]
+				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(22, 0, 0, 0)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()[ Label(TEXT("40,000 TICKETS  ·  >50% MAJORITY AUTO-PICK  ·  NO BOTS"), 11, Amber, true) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 3, 0, 0)
+					[ Label(TEXT("Or use Join to connect to someone already hosting."), 11, Dim) ]
+				]
+			]
+		, FMargin(30, 24)) ];
 }
 
 TSharedRef<SWidget> AContactMenuController::MakeJoinPage()
@@ -727,9 +718,9 @@ TSharedRef<SWidget> AContactMenuController::MakeJoinPage()
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 22, 0, 0)[ Heading(TEXT("Server address")) ]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)
 			[ SNew(SBox).HeightOverride(44.f)[ SNew(SEditableTextBox).Text(FText::FromString(JoinText)).Font(Font(18)).OnTextChanged_Lambda([Self](const FText& T) { if (AContactMenuController* C = Self.Get()) { C->JoinText = T.ToString(); } }) ] ]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0)[ Label(TEXT("e.g. 192.168.0.20:7777. You join as the country picked on the Deploy page, in the role you picked there."), 12, Dim) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0)[ Label(TEXT("e.g. 192.168.0.20:7777. You join as the country picked on Play. Map vote and deploy happen in the match."), 12, Dim) ]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 22, 0, 0)[ BigButton(TEXT("Join  >"), [Self]() { if (AContactMenuController* C = Self.Get()) { C->JoinAddress(C->JoinText); } }, 220.f) ]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0, 18, 0, 0)[ Label(TEXT("To host instead: tick Host for other players on the Deploy page. Nobody is added to fill the empty places: there are no bots."), 12, Dim) ], FMargin(30, 24)) ];
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 18, 0, 0)[ Label(TEXT("To host instead: use Play. Nobody is added to fill empty places — there are no bots."), 12, Dim) ], FMargin(30, 24)) ];
 }
 
 TSharedRef<SWidget> AContactMenuController::MakeReplaysPage()
@@ -1011,6 +1002,75 @@ namespace ContactUI
 				[ BigButton(TEXT("Take Ammo"), Do([](APlayerController* P, ::AContactVehicle* V)
 				{
 					if (AContactSoldier* S = Cast<AContactSoldier>(P->GetPawn())) { if (S->Build) { S->Build->RequestTakeAmmo(V); } }
+				}), 0.f, false) ]
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 14, 0, 0)
+			[ Label(TEXT("LOGISTICS"), 11, Amber, true) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 0)
+			[ LiveLabel([WV]()
+			{
+				const ::AContactVehicle* V = WV.Get();
+				return V ? FString::Printf(TEXT("Fuel cargo %d   Medical %d   Parts %d   Tank %.0f%%"), V->FuelCargo, V->MedicalCargo, V->GetBuildCargo(), V->GetFuel()) : TEXT("-");
+			}, 13, Ink, false) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0, 0, 4, 0)
+				[ BigButton(TEXT("Load Ammo"), Do([](APlayerController* P, ::AContactVehicle* V)
+				{
+					if (AContactSoldier* S = Cast<AContactSoldier>(P->GetPawn())) { if (S->Build) { S->Build->RequestSupplyAction(V, EContactSupplyAction::LoadAmmo); } }
+				}), 0.f, false) ]
+				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(4, 0, 4, 0)
+				[ BigButton(TEXT("Load Fuel"), Do([](APlayerController* P, ::AContactVehicle* V)
+				{
+					if (AContactSoldier* S = Cast<AContactSoldier>(P->GetPawn())) { if (S->Build) { S->Build->RequestSupplyAction(V, EContactSupplyAction::LoadFuel); } }
+				}), 0.f, false) ]
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0, 0, 4, 0)
+				[ BigButton(TEXT("Load Medical"), Do([](APlayerController* P, ::AContactVehicle* V)
+				{
+					if (AContactSoldier* S = Cast<AContactSoldier>(P->GetPawn())) { if (S->Build) { S->Build->RequestSupplyAction(V, EContactSupplyAction::LoadMedical); } }
+				}), 0.f, false) ]
+				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(4, 0, 4, 0)
+				[ BigButton(TEXT("Load Parts"), Do([](APlayerController* P, ::AContactVehicle* V)
+				{
+					if (AContactSoldier* S = Cast<AContactSoldier>(P->GetPawn())) { if (S->Build) { S->Build->RequestSupplyAction(V, EContactSupplyAction::LoadParts); } }
+				}), 0.f, false) ]
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0)
+			[ BigButton(TEXT("Unload Supplies at Forward Base"), Do([](APlayerController* P, ::AContactVehicle* V)
+			{
+				if (AContactSoldier* S = Cast<AContactSoldier>(P->GetPawn())) { if (S->Build) { S->Build->RequestSupplyAction(V, EContactSupplyAction::UnloadToForward); } }
+			}), 0.f, false) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0, 0, 4, 0)
+				[ BigButton(TEXT("Refuel"), Do([](APlayerController* P, ::AContactVehicle* V)
+				{
+					if (AContactSoldier* S = Cast<AContactSoldier>(P->GetPawn())) { if (S->Build) { S->Build->RequestSupplyAction(V, EContactSupplyAction::Refuel); } }
+				}), 0.f, false) ]
+				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(4, 0, 4, 0)
+				[ BigButton(TEXT("Repair"), Do([](APlayerController* P, ::AContactVehicle* V)
+				{
+					if (AContactSoldier* S = Cast<AContactSoldier>(P->GetPawn())) { if (S->Build) { S->Build->RequestSupplyAction(V, EContactSupplyAction::Repair); } }
+				}), 0.f, false) ]
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0, 0, 4, 0)
+				[ BigButton(TEXT("Take Medical"), Do([](APlayerController* P, ::AContactVehicle* V)
+				{
+					if (AContactSoldier* S = Cast<AContactSoldier>(P->GetPawn())) { if (S->Build) { S->Build->RequestSupplyAction(V, EContactSupplyAction::TakeMedical); } }
+				}), 0.f, false) ]
+				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(4, 0, 4, 0)
+				[ BigButton(TEXT("Take Parts"), Do([](APlayerController* P, ::AContactVehicle* V)
+				{
+					if (AContactSoldier* S = Cast<AContactSoldier>(P->GetPawn())) { if (S->Build) { S->Build->RequestSupplyAction(V, EContactSupplyAction::TakeParts); } }
 				}), 0.f, false) ]
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 14, 0, 0).HAlign(HAlign_Center)

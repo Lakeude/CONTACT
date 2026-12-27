@@ -26,7 +26,13 @@ bool FContactWeaponSpecsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the carbine is automatic"), Carbine.bAutomatic && Carbine.Pellets == 1);
 	TestTrue(TEXT("the marksman rifle is semi-automatic and fires the heavier 7.62 round"), !Marksman.bAutomatic && Marksman.Ammo.MassGrams > Carbine.Ammo.MassGrams);
 	TestTrue(TEXT("the marksman rifle groups tighter than the carbine"), Marksman.SpreadMOA < Carbine.SpreadMOA);
-	TestTrue(TEXT("the pistol is semi-automatic, 15 rounds, 9mm"), !Pistol.bAutomatic && Pistol.MagazineSize == 15 && Pistol.Ammo.DiameterMM < 10.f);
+	TestTrue(TEXT("the pistol is semi-automatic, 17 rounds, 9mm"), !Pistol.bAutomatic && Pistol.MagazineSize == 17 && Pistol.Ammo.DiameterMM < 10.f);
+	TestEqual(TEXT("the M249 holds a 100-round belt"), ContactWeapons::SpecFor(EContactWeapon::HeavyTriRailCarbine).MagazineSize, 100);
+	TestEqual(TEXT("the M1 Garand holds an 8-round clip"), ContactWeapons::SpecFor(EContactWeapon::WoodStockRifle).MagazineSize, 8);
+	TestEqual(TEXT("the Desert Eagle holds 7 rounds"), ContactWeapons::SpecFor(EContactWeapon::LongSlidePistol).MagazineSize, 7);
+	TestEqual(TEXT("the Makarov holds 8 rounds"), ContactWeapons::SpecFor(EContactWeapon::SubcompactPistol).MagazineSize, 8);
+	TestEqual(TEXT("the Barrett M82 holds 10 rounds"), ContactWeapons::SpecFor(EContactWeapon::AntiMaterielRifle).MagazineSize, 10);
+	TestEqual(TEXT("the L85A2 holds 30 rounds"), ContactWeapons::SpecFor(EContactWeapon::BullpupBattleRifle).MagazineSize, 30);
 	TestTrue(TEXT("the shotgun throws nine pellets in a cone and is loaded a shell at a time"), Shotgun.Pellets == 9 && Shotgun.PelletSpreadDeg > 0.5f && Shotgun.ShellReloadSeconds > 0.f);
 	TestTrue(TEXT("a pellet carries far less energy than a rifle bullet"), Shotgun.Ammo.MuzzleEnergyJ() < 0.2f * Carbine.Ammo.MuzzleEnergyJ());
 	TestTrue(TEXT("a pistol round carries less energy than a rifle round"), Pistol.Ammo.MuzzleEnergyJ() < 0.5f * Carbine.Ammo.MuzzleEnergyJ());
@@ -37,7 +43,7 @@ bool FContactWeaponSpecsTest::RunTest(const FString& Parameters)
 		TestEqual(*FString::Printf(TEXT("%d keeps its kind"), k), ContactWeapons::SpecFor(K).Kind, K);
 		TestTrue(*FString::Printf(TEXT("%d names a model"), k), FCString::Strlen(ContactWeapons::ModelSlug(K)) > 3);
 	}
-	TestEqual(TEXT("garbage from the network is clamped"), ContactWeapons::Sanitise(200), EContactWeapon::Rpg);
+	TestEqual(TEXT("garbage from the network is clamped"), ContactWeapons::Sanitise(200), static_cast<EContactWeapon>(static_cast<int32>(EContactWeapon::Count) - 1));
 	TestEqual(TEXT("and negative values too"), ContactWeapons::Sanitise(-4), EContactWeapon::Carbine);
 	return true;
 }
@@ -104,14 +110,14 @@ bool FContactSemiAutoTest::RunTest(const FString& Parameters)
 	T.Tick(60);
 	TestEqual(TEXT("the pistol is in hand first"), W->GetActiveKind(), EContactWeapon::Pistol);
 	W->PullTrigger();
-	TestEqual(TEXT("the first pull fires"), W->GetRoundsInMagazine(), 14);
+	TestEqual(TEXT("the first pull fires"), W->GetRoundsInMagazine(), 16);
 	T.Tick(30);
 	W->PullTrigger();   // still held: no new round
-	TestEqual(TEXT("holding the trigger does not fire a pistol again"), W->GetRoundsInMagazine(), 14);
+	TestEqual(TEXT("holding the trigger does not fire a pistol again"), W->GetRoundsInMagazine(), 16);
 	W->ReleaseTrigger();
 	T.Tick(10);
 	W->PullTrigger();
-	TestEqual(TEXT("a fresh pull does"), W->GetRoundsInMagazine(), 13);
+	TestEqual(TEXT("a fresh pull does"), W->GetRoundsInMagazine(), 15);
 
 	// The carbine keeps firing while the trigger is held.
 	T.Tick(60);
@@ -143,14 +149,14 @@ bool FContactWeaponSwitchTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("fires"), W->TryFire(Origin, FVector::ForwardVector, Now));
 	TestEqual(TEXT("19 left"), W->GetRoundsInMagazine(), 19);
 	TestTrue(TEXT("switch to the pistol"), W->SelectWeapon(EContactWeapon::Pistol, Now + 1.0));
-	TestEqual(TEXT("the pistol has its own full magazine"), W->GetRoundsInMagazine(), 15);
-	TestEqual(TEXT("and its own spare ammunition"), W->GetReserveRounds(), 30);
+	TestEqual(TEXT("the pistol has its own full magazine"), W->GetRoundsInMagazine(), 17);
+	TestEqual(TEXT("and its own spare ammunition"), W->GetReserveRounds(), 34);
 	TestEqual(TEXT("the spec changed with it"), W->Spec.Kind, EContactWeapon::Pistol);
 	TestTrue(TEXT("it cannot fire while it is still being brought up"), !W->TryFire(Origin, FVector::ForwardVector, Now + 1.1));
 	TestTrue(TEXT("but can once it is up"), W->TryFire(Origin, FVector::ForwardVector, Now + 1.0 + W->Spec.DrawSeconds + 0.05));
 	TestTrue(TEXT("switching back"), W->SelectWeapon(EContactWeapon::Marksman, Now + 3.0));
 	TestEqual(TEXT("the marksman rifle still has 19 rounds"), W->GetRoundsInMagazine(), 19);
-	TestEqual(TEXT("the pistol's count was kept (14) while it was away"), W->GetRoundsFor(EContactWeapon::Pistol), 14);
+	TestEqual(TEXT("the pistol's count was kept (16) while it was away"), W->GetRoundsFor(EContactWeapon::Pistol), 16);
 	TestEqual(TEXT("next weapon cycles to the other carried one"), W->NextCarried(), EContactWeapon::Pistol);
 	// Not during a reload (the rounds would already have moved).
 	W->SetAmmoCount(3, 40);

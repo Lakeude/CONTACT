@@ -33,6 +33,9 @@ namespace ContactFx
 		float Drag = 1.f;                        // 1/s
 		float Rise = 0.f;                        // cm/s^2, up (hot smoke), negative = falls
 		float Wind = 1.f;                        // how much the wind pushes it (0..1)
+		bool bCollide = false;                   // blood droplets: line-trace and stain on impact
+		bool bFlatOnGround = false;              // blood puddle: lie on the surface instead of facing the camera
+		FVector FlatNormal = FVector::UpVector;
 		bool bAlive = false;
 	};
 
@@ -70,6 +73,14 @@ public:
 	void RotorWash(const FVector& HubWorld, float RotorRadiusCm, float Strength, float Dt, const FVector& AircraftVelocityCmS);
 	/** A bullet striking a surface: dust (or none, on wet ground), and sparks off metal. Normal points out of the surface. */
 	void Impact(const FVector& Where, const FVector& Normal, EContactSurface Surface, float Strength);
+	/** Flesh hit: arterial mist + heavier droplets that fall and stain (Normal = outgoing / exit side). Strength ~0..2 from energy. */
+	void BloodSpray(const FVector& Where, const FVector& Normal, float Strength);
+	/** Ongoing wound drip while bleeding; call each frame with Bleed01 from medical bleed rate. */
+	void BloodDrip(const FVector& Where, float Bleed01, float Dt);
+	/** Grow a match-long puddle under a body that has been bleeding on the spot (AmountCm/sec scaled by Bleed01). */
+	void BloodPoolGrow(const FVector& BodyWorld, float Bleed01, float Dt);
+	/** Deprecated: puddles use solid mesh planes in ContactDamage (particle planes drew as green boxes). Kept as a no-op. */
+	void BloodGroundSplat(const FVector& Where, const FVector& Normal, float SizeCm);
 	/** The ground end of RotorWash (public for tests): the dust a rotor of S (0..~1.5, already scaled by height) raises from this surface. */
 	void RotorWashAt(const FVector& GroundPoint, float Height, EContactSurface Surface, float RotorRadiusCm, float S, float Dt, const FVector& AircraftVelocityCmS);
 	/** A spent cartridge case leaving the weapon. */

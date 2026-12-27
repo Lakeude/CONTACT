@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "ContactModels.h"
+#include "ContactLogistics.h"
 #include "ContactBuild.generated.h"
 
 class AContactSoldier;
@@ -32,6 +33,10 @@ struct CONTACTSYSTEMS_API FContactBuildPiece
 	bool bBlocks = true;
 	bool bAmmoCrate = false;      // walking up and taking ammo from it
 	bool bWeaponProp = false;     // a weapon left on the ground (cosmetic + ammo bonus when "Ammo" is taken at a vehicle)
+	bool bLogistics = false;      // paid for with logistics supplies (repair parts, and ammunition where noted)
+	int32 CostParts = 0;
+	int32 CostAmmo = 0;
+	bool bProcedural = false;     // built from code because there is no imported model for it
 };
 
 namespace ContactBuild
@@ -64,6 +69,12 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_Piece) FName PieceId;
 	UPROPERTY(Replicated) bool bBlocks = true;
 	UPROPERTY(Replicated) int32 AmmoLeft = 0;   // for ammo crates: rounds still in the box
+	UPROPERTY(Replicated) int32 Side = -1;
+	UPROPERTY(Replicated) TObjectPtr<class AContactSquadInfo> Squad;
+	/** Authority. Fires the mortar pit toward Target, using a round from its ammunition. */
+	bool FireMortar(const FVector& Target, AActor* FiredBy);
+	bool IsMortar() const { return PieceId == FName(TEXT("mortar-pit")); }
+	virtual void Tick(float DeltaSeconds) override;
 
 	UFUNCTION() void OnRep_Piece();
 	const FContactBuildPiece* Spec() const { return ContactBuild::Find(PieceId); }
@@ -76,6 +87,13 @@ private:
 	void Rebuild();
 	FContactModelInstance Instance;
 	bool bBuilt = false;
+	UPROPERTY() TObjectPtr<class UProceduralMeshComponent> ProcMesh;
+	UPROPERTY() TObjectPtr<class AContactSupplyDepot> Stockpile;
+	void BuildProcedural(FName Id);
+	float WireHurtClock = 0.f;
+	float MortarCooldown = 0.f;
+	struct FMortarRound { FVector Target; double At; TWeakObjectPtr<AActor> Instigator; };
+	TArray<FMortarRound> MortarRounds;
 };
 
 UCLASS(ClassGroup = (Contact), meta = (BlueprintSpawnableComponent))
@@ -91,6 +109,14 @@ public:
 	UPROPERTY(Replicated) int32 AmmoPoints = 0;   // spare rounds the soldier is carrying as "base ammo" (fed into weapons when taken)
 	UPROPERTY(Replicated) bool bBuilding = false;
 	UPROPERTY(Replicated) int32 SelectedIndex = 0;
+	/** Medical supplies the soldier carries for treatment. */
+	UPROPERTY(Replicated) int32 MedicalSupplies = 4;
+
+	/** Logistics actions at a vehicle: loading at a main base, unloading at a forward position, refuelling, repairs, taking supplies. */
+	void RequestSupplyAction(AContactVehicle* Vehicle, EContactSupplyAction Action);
+	UFUNCTION(Server, Reliable) void ServerSupplyAction(AContactVehicle* Vehicle, EContactSupplyAction Action);
+	void RequestFireMortar(AContactBuiltPiece* Mortar, FVector Target);
+	UFUNCTION(Server, Reliable) void ServerFireMortar(AContactBuiltPiece* Mortar, FVector_NetQuantize Target);
 
 	void RequestToggleBuild();
 	void RequestCycle(int32 Delta);
@@ -117,6 +143,8 @@ private:
 	AContactSoldier* GetSoldier() const;
 	void UpdateGhost();
 	FTransform GhostXf;
+	UPROPERTY() TObjectPtr<class UProceduralMeshComponent> Shovel;
+	void UpdateShovel();
 	bool bHaveGhost = false;
 	float GhostYaw = 0.f;
 };

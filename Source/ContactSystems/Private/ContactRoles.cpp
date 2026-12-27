@@ -21,6 +21,9 @@ namespace
 		FContactLoadout L;
 		if (bPlates) { L.Add(FContactItem::PlateCarrier()); }
 		L.Add(FContactItem::Helmet()).Add(FContactItem::Radio()).Add(FContactItem::Boots()).Add(FContactItem::WaterLitre()).Add(FContactItem::WaterLitre());
+		L.Add(Stack(TEXT("Frag grenade"), 0.4f, 2, EContactSlot::Belt));
+		L.Add(One(TEXT("Smoke grenade"), 0.5f, EContactSlot::Belt));
+		L.Add(One(TEXT("Flashbang"), 0.35f, EContactSlot::Pocket));
 		return L;
 	}
 
@@ -154,6 +157,7 @@ namespace ContactRoles
 		UE_LOG(LogTemp, Display, TEXT("CONTACT role: %s takes the %s kit"), *Soldier->GetName(), *Get(Role).Name);
 		if (Soldier->Weapon) { Soldier->Weapon->SetCarried(Get(Role).Weapons); }
 		Soldier->SetRole(Role);   // SetRole → ApplyKit (mass, armour, worn gear)
+		Soldier->GiveGrenades(2, 1, 1);
 		if (Soldier->Weapon) { Soldier->ShowWeapon(Soldier->Weapon->GetActiveKind()); }
 	}
 }

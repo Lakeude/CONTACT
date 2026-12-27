@@ -48,8 +48,8 @@ public:
 	UPROPERTY(Config) int32 RecordingFps = 30;
 	UPROPERTY(Config) int32 RecordingJpegQuality = 85;
 
-	/** Chest-camera picture: 0 = clean (default), 1 = natural (very faint grain), 2 = footage (sensor noise + codec blocks). Drives contact.CameraLook. */
-	UPROPERTY(Config) int32 CameraLook = 0;
+	/** Chest-camera picture: 0 = clean, 1 = natural bodycam (default), 2 = footage (sensor noise + codec blocks). Drives contact.CameraLook. */
+	UPROPERTY(Config) int32 CameraLook = 1;
 
 	/** The country the player fights for (index into ContactFactions). Decides uniform, flag patch and which end of a map they start on. */
 	UPROPERTY(Config) int32 Faction = 0;

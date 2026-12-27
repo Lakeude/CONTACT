@@ -39,6 +39,8 @@ namespace ContactKeybinds
 		{ TEXT("Inspect"),   TEXT("Inspect weapon (check the magazine)"), TEXT("Weapon"), TEXT("Y") },
 		{ TEXT("WeaponPrimary"), TEXT("Take out the main weapon"), TEXT("Weapon"), TEXT("One") },
 		{ TEXT("WeaponSidearm"), TEXT("Take out the sidearm"),     TEXT("Weapon"), TEXT("Two") },
+		{ TEXT("CycleGrenade"),  TEXT("Cycle grenade (frag / smoke / flash)"), TEXT("Weapon"), TEXT("Three") },
+		{ TEXT("ThrowGrenade"),  TEXT("Throw grenade"),            TEXT("Weapon"), TEXT("Four") },
 		{ TEXT("WeaponNext"),    TEXT("Next weapon"),              TEXT("Weapon"), TEXT("MouseScrollUp") },
 		{ TEXT("Interact"),  TEXT("Interact / enter / exit vehicle"), TEXT("Actions"), TEXT("F") },
 		{ TEXT("Talk"),      TEXT("Push to talk (radio)"), TEXT("Actions"),  TEXT("CapsLock") },
@@ -142,7 +144,7 @@ bool UContactUserSettings::ClampValues()
 void UContactUserSettings::SetToDefaults()
 {
 	Super::SetToDefaults();
-	MouseSensitivity = 1.f; bInvertY = false; MasterVolume = 1.f; VoiceVolume = 1.f; bShowFps = false; EffectsQuality = 2; bDynamicResolution = true; bHitFeedback = false; DynamicResolutionTargetFps = 60; RecordingFps = 30; RecordingJpegQuality = 85; CameraLook = 0; Faction = 0; Role = TEXT("rifleman");
+	MouseSensitivity = 1.f; bInvertY = false; MasterVolume = 1.f; VoiceVolume = 1.f; bShowFps = false; EffectsQuality = 2; bDynamicResolution = true; bHitFeedback = false; DynamicResolutionTargetFps = 60; RecordingFps = 30; RecordingJpegQuality = 85; CameraLook = 1; Faction = 0; Role = TEXT("rifleman");
 	HeliCyclicSensitivity = 1.f; HeliPedalSensitivity = 1.f; HeliMouseSensitivity = 1.f; HeliCyclicExpo = -1.f; HeliJoystickDeadzone = -1.f; HeliMouseCyclic = -1; bHeliInvertPitch = false;
 	ResetKeys();
 }
@@ -163,25 +165,54 @@ void UContactUserSettings::ApplyNonResolutionSettings()
 	if (IConsoleVariable* Look = IConsoleManager::Get().FindConsoleVariable(TEXT("contact.CameraLook"))) { Look->Set(CameraLook); }
 	if (IConsoleVariable* Fx = IConsoleManager::Get().FindConsoleVariable(TEXT("contact.fx.quality"))) { Fx->Set(EffectsQuality, ECVF_SetByGameSetting); }
 	// Dynamic resolution: the engine's own (a frame-time heuristic that moves the screen percentage); the budget is the target frame rate's frame time.
-	if (!IsRunningDedicatedServer() && !GIsEditor)
+	// Editor play uses the same quality choices as a packaged game; skipping this left PIE on the old forced-high defaults.
+	if (!IsRunningDedicatedServer())
 	{
 		auto Set = [](const TCHAR* Name, float V) { if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(Name)) { C->Set(V, ECVF_SetByGameSetting); } };
 		Set(TEXT("r.DynamicRes.OperationMode"), bDynamicResolution ? 2.f : 0.f);
 		Set(TEXT("r.DynamicRes.FrameTimeBudget"), 1000.f / FMath::Max(DynamicResolutionTargetFps, 30));
-		Set(TEXT("r.DynamicRes.MinScreenPercentage"), 70.f);
+		Set(TEXT("r.DynamicRes.MinScreenPercentage"), 65.f);
 		Set(TEXT("r.DynamicRes.MaxScreenPercentage"), 100.f);
-		Set(TEXT("r.ScreenPercentage"), bDynamicResolution ? 90.f : 100.f);
-		Set(TEXT("r.ShadowQuality"), 3.f);
-		Set(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"), 0.f);
-		Set(TEXT("r.Lumen.ScreenProbeGather.RadianceCache.NumProbesToTraceBudget"), 200.f);
+		Set(TEXT("r.ScreenPercentage"), bDynamicResolution ? 88.f : 100.f);
+		// The video menu's graphics quality chooses the cost: 0-1 Performance, 2 High, 3 Ultra Realism, 4 Cinematic.
+		// Every level keeps the same materials, lighting model and camera; lower levels spend fewer samples on them.
+		const int32 Overall = GetOverallScalabilityLevel();
+		const int32 Level = Overall < 0 ? 0 : FMath::Clamp(Overall, 0, 4);
+		const bool bPerformance = Level <= 1;
+		const bool bUltra = Level >= 3;
+		const bool bCine = Level >= 4;
+		// Shadows stay on at every level; Performance spends fewer pages and rays so the saved Low preset is actually cheap.
+		Set(TEXT("r.ShadowQuality"), bPerformance ? 2.f : 5.f);
+		Set(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"), bCine ? -2.f : (bUltra ? -1.5f : (bPerformance ? 0.5f : -1.f)));
+		Set(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectionalMoving"), bCine ? -2.f : (bUltra ? -1.5f : (bPerformance ? 0.5f : -1.f)));
+		Set(TEXT("r.Shadow.Virtual.ResolutionLodBiasLocal"), bUltra ? -1.f : (bPerformance ? 1.f : -0.5f));
+		Set(TEXT("r.Shadow.Virtual.ResolutionLodBiasLocalMoving"), bUltra ? -0.5f : (bPerformance ? 1.f : 0.f));
+		Set(TEXT("r.Shadow.Virtual.MaxPhysicalPages"), bPerformance ? 1024.f : (bUltra ? 6144.f : 4096.f));
+		Set(TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional"), bPerformance ? 2.f : (bUltra ? 12.f : 8.f));
+		Set(TEXT("r.Shadow.Virtual.SMRT.SamplesPerRayDirectional"), bPerformance ? 2.f : (bUltra ? 8.f : 8.f));
+		Set(TEXT("r.ContactShadows"), bPerformance ? 0.f : 1.f);
+		Set(TEXT("r.Lumen.ScreenProbeGather.RadianceCache.NumProbesToTraceBudget"), bPerformance ? 60.f : (bCine ? 400.f : (bUltra ? 300.f : 200.f)));
+		Set(TEXT("r.Lumen.ScreenProbeGather.DownsampleFactor"), bPerformance ? 48.f : (bCine ? 8.f : 16.f));
 		Set(TEXT("r.Lumen.Reflections.Allow"), 1.f);
+		Set(TEXT("r.Lumen.Reflections.DownsampleFactor"), bUltra ? 1.f : 2.f);
+		Set(TEXT("r.Lumen.Reflections.MaxRoughnessToTrace"), bCine ? 1.f : (bUltra ? 0.8f : 0.6f));
+		Set(TEXT("r.Lumen.TranslucencyVolume.Enable"), bUltra ? 1.f : 0.f);
+		Set(TEXT("r.Lumen.TranslucencyReflections.FrontLayer.Enable"), 1.f);
 		Set(TEXT("r.ReflectionEnvironment"), 1.f);
-		Set(TEXT("r.BloomQuality"), 3.f);
+		Set(TEXT("r.SSR.Quality"), bPerformance ? 1.f : (bUltra ? 4.f : 3.f));
+		Set(TEXT("r.BloomQuality"), bPerformance ? 3.f : 4.f);
 		Set(TEXT("r.Tonemapper.Sharpen"), 0.2f);
-		Set(TEXT("r.DefaultFeature.AntiAliasing"), 2.f);   // TAA
-		Set(TEXT("r.TemporalAA.Quality"), 2.f);
-		Set(TEXT("r.Streaming.PoolSize"), 1800.f);
-		Set(TEXT("r.MaxAnisotropy"), 8.f);
+		Set(TEXT("r.VolumetricFog"), 1.f);
+		Set(TEXT("r.VolumetricFog.GridPixelSize"), bPerformance ? 16.f : (bCine ? 4.f : 8.f));
+		Set(TEXT("r.VolumetricFog.GridSizeZ"), bPerformance ? 64.f : 128.f);
+		Set(TEXT("r.AmbientOcclusionLevels"), bPerformance ? 1.f : 2.f);
+		Set(TEXT("r.AntiAliasingMethod"), 4.f);   // Temporal Super Resolution
+		Set(TEXT("r.TSR.History.ScreenPercentage"), bUltra ? 200.f : 100.f);
+		Set(TEXT("r.TemporalAA.Upsampling"), 1.f);
+		Set(TEXT("r.Streaming.PoolSize"), bPerformance ? 1600.f : (bUltra ? 3000.f : 2400.f));
+		Set(TEXT("r.Streaming.LimitPoolSizeToVRAM"), 1.f);
+		Set(TEXT("r.MaxAnisotropy"), bPerformance ? 4.f : (Level == 2 ? 8.f : 16.f));
+		Set(TEXT("contact.gfx.parallax"), bPerformance ? 0.f : 1.f);
 	}
 	if (IConsoleVariable* Stat = IConsoleManager::Get().FindConsoleVariable(TEXT("contact.showfps"))) { Stat->Set(bShowFps ? 1 : 0); }
 }

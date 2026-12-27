@@ -3,6 +3,7 @@
 #include "ContactMovementComponent.h"
 #include "ContactSurface.h"
 #include "ContactCharacter.h"
+#include "ContactBalance.h"
 #include "ContactMath.h"
 #include "ContactLog.h"
 #include "GameFramework/Character.h"
@@ -35,6 +36,17 @@ UContactMovementComponent::UContactMovementComponent()
 // Speed / acceleration
 // ---------------------------------------------------------------------------------------------------------------------
 
+void UContactMovementComponent::ApplyVelocityBraking(float DeltaTime, float Friction, float BrakingDeceleration)
+{
+	// Shoved off balance he stumbles on for a step instead of stopping dead. A run is still braked as usual, or he would slide.
+	if (Modifiers.bStaggering && IsMovingOnGround() && Velocity.SizeSquared2D() < FMath::Square(220.f))
+	{
+		Friction = FContactBalance::StumbleFriction / FMath::Max(BrakingFrictionFactor, 0.1f);
+		BrakingDeceleration = FContactBalance::StumbleBraking;
+	}
+	Super::ApplyVelocityBraking(DeltaTime, Friction, BrakingDeceleration);
+}
+
 float UContactMovementComponent::GetMaxSpeed() const
 {
 	if (!IsMovingOnGround())
@@ -50,7 +62,7 @@ float UContactMovementComponent::GetMaxSpeed() const
 	}
 
 	const FContactSurfaceProfile Surf = ContactSurface::GetProfile(CurrentSurface);
-	float Scale = Surf.SpeedScale * Modifiers.FatigueSpeedScale * Modifiers.MedicalSpeedScale * Modifiers.WeaponSpeedScale * Modifiers.CarrySpeedScale * FMath::Max(0.6f, 1.f - 0.0015f * Modifiers.LoadKg);
+	float Scale = Surf.SpeedScale * Modifiers.FatigueSpeedScale * Modifiers.MedicalSpeedScale * Modifiers.WeaponSpeedScale * Modifiers.CarrySpeedScale * Modifiers.WaterSpeedScale * (Modifiers.bStaggering ? 0.35f : 1.f) * FMath::Max(0.6f, 1.f - 0.0015f * Modifiers.LoadKg);
 
 	// Direction: backward and sideways are slower than forward.
 	if (!Acceleration.IsNearlyZero() && UpdatedComponent)
@@ -120,7 +132,7 @@ void UContactMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSe
 	{
 		bForward = FVector::DotProduct(Acceleration.GetSafeNormal2D(), UpdatedComponent->GetForwardVector().GetSafeNormal2D()) > 0.5f;
 	}
-	bSprintActive = bWantsSprint && IsMovingOnGround() && bForward && Modifiers.bSprintAllowed && Modifiers.bMedicalSprintAllowed && Modifiers.CarrySpeedScale > 0.99f
+	bSprintActive = bWantsSprint && IsMovingOnGround() && bForward && Modifiers.bSprintAllowed && Modifiers.bMedicalSprintAllowed && Modifiers.bWaterSprintAllowed && !Modifiers.bStaggering && Modifiers.CarrySpeedScale > 0.99f
 		&& StanceLevel < 0.05f && DesiredStance == EContactStance::Standing;
 
 	AdvanceStance(DeltaSeconds);
@@ -446,7 +458,7 @@ bool UContactMovementComponent::DoJump(bool bReplayingMoves, float DeltaTime)
 {
 	// There is no jump in this game: the key vaults or climbs whatever is in front of you.
 	if (!CharacterOwner || !IsMovingOnGround() || IsMantling() || StanceLevel > 0.6f || Modifiers.MedicalSpeedScale < 0.3f || Modifiers.CarrySpeedScale < 0.99f
-		|| (Cast<AContactCharacter>(CharacterOwner) && Cast<AContactCharacter>(CharacterOwner)->IsIncapacitated()))
+		|| (Cast<AContactCharacter>(CharacterOwner) && (Cast<AContactCharacter>(CharacterOwner)->IsIncapacitated() || Modifiers.bStaggering)))
 	{
 		return false;
 	}

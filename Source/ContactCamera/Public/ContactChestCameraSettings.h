@@ -15,16 +15,16 @@ struct CONTACTCAMERA_API FContactChestCameraSettings
 	GENERATED_BODY()
 
 	// ---- Mount (spec 3.1) ----
-	/** Mount offset from the sternum anchor, in the chest frame (X forward, Y right, Z up), cm. Far enough forward that the lens is not inside the chest or sleeves. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mount") FVector MountOffsetCm = FVector(20.f, 0.f, 5.f);
+	/** Mount offset from the sternum anchor, in the chest frame (X forward, Y right, Z up), cm. Far enough forward to clear the chest mesh, close enough that the rifle and both hands stay in front of the lens. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mount") FVector MountOffsetCm = FVector(24.f, 3.f, 3.f);
 	/** Pitch of the camera relative to the chest surface (deg, positive tilts the lens up). Chest straps are commonly tilted slightly up. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mount", meta = (ClampMin = "-30", ClampMax = "30")) float MountPitchDeg = 8.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mount", meta = (ClampMin = "-30", ClampMax = "30")) float MountPitchDeg = 4.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mount", meta = (ClampMin = "-15", ClampMax = "15")) float MountYawDeg = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mount", meta = (ClampMin = "-15", ClampMax = "15")) float MountRollDeg = 0.f;
 
 	// ---- Optics (full lens model is Phase 3) ----
 	/** Horizontal field of view in degrees. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Optics", meta = (ClampMin = "60", ClampMax = "140")) float FieldOfViewDeg = 100.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Optics", meta = (ClampMin = "60", ClampMax = "140")) float FieldOfViewDeg = 114.f;
 
 	// ---- Physical motion ----
 	/** Comfort scale on all gait/impact/breathing motion. 1 = simulated physics. Does not scale stance or aim. */

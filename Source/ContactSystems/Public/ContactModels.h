@@ -57,6 +57,9 @@ namespace ContactAssets
 	CONTACTSYSTEMS_API FString PascalCase(const FString& Slug);
 	CONTACTSYSTEMS_API UStaticMesh* LoadMesh(const FString& Slug, FName MeshName, int32 MeshCountInModel);
 
+	/** True when this model has been fetched and imported (its sidecar is present and its first mesh loads). */
+	CONTACTSYSTEMS_API bool HasModel(const FString& Slug);
+
 	enum class ECollision : uint8 { None, Query, Block };
 
 	/** What a model is made of, for footsteps, bullet impacts and penetration (Default when it is not one thing). */

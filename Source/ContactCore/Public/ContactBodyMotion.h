@@ -66,4 +66,7 @@ struct FContactBodyMotion
 	float AimBrace = 0.f;
 	/** -1 (leaning left) .. +1 (leaning right), smoothed: the trunk tips and the eye moves sideways round a corner. */
 	float Lean = 0.f;
+	/** Fighting for balance after a hit: the hips are shifted (world, cm) and the trunk tipped about them. The camera and the rifle go with it. */
+	FVector StaggerOffset = FVector::ZeroVector;
+	FQuat StaggerTilt = FQuat::Identity;
 };

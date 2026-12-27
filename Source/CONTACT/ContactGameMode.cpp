@@ -24,6 +24,8 @@
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "ContactObjectives.h"
+#include "ContactLogistics.h"
+#include "ContactGameState.h"
 #include "Engine/EngineTypes.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
@@ -95,6 +97,8 @@ void AContactGameMode::InitGame(const FString& MapName, const FString& Options, 
 
 	EnsurePlayerStarts();
 	SpawnShowcase();
+	bMapVoteRequested = UGameplayStatics::HasOption(Options, TEXT("MapVote"))
+		|| FParse::Param(FCommandLine::Get(), TEXT("ContactMapVote"));
 }
 
 void AContactGameMode::EnsurePlayerStarts()
@@ -334,7 +338,8 @@ void AContactGameMode::FinishRestartPlayer(AController* NewPlayer, const FRotato
 			if (PendingForward.Contains(NewPlayer))
 			{
 				FVector Where; FString Why;
-				if (AContactMatchInfo::FindForwardSpawn(GetWorld(), NewPlayer, Soldier->GetFaction().Side, Where, &Why))
+				if (ContactLogistics::FindBuiltSpawn(GetWorld(), NewPlayer, Soldier->GetFaction().Side, Where, &Why)
+					|| AContactMatchInfo::FindForwardSpawn(GetWorld(), NewPlayer, Soldier->GetFaction().Side, Where, &Why))
 				{
 					FHitResult Hit; FCollisionQueryParams Q(SCENE_QUERY_STAT(ForwardSpawn), false, Soldier);
 					if (GetWorld()->LineTraceSingleByChannel(Hit, Where + FVector(0, 0, 3000), Where - FVector(0, 0, 6000), ECC_Visibility, Q)) { Where.Z = Hit.ImpactPoint.Z; }
@@ -349,7 +354,58 @@ void AContactGameMode::FinishRestartPlayer(AController* NewPlayer, const FRotato
 void AContactGameMode::StartPlay()
 {
 	Super::StartPlay();
-	if (UWorld* World = GetWorld()) { World->GetTimerManager().SetTimer(RespawnTimer, this, &AContactGameMode::PollRespawns, 0.5f, true); }
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().SetTimer(RespawnTimer, this, &AContactGameMode::PollRespawns, 0.5f, true);
+		StartMapVoteIfNeeded();
+	}
+}
+
+void AContactGameMode::StartMapVoteIfNeeded()
+{
+	UWorld* World = GetWorld();
+	AContactGameState* GS = GetGameState<AContactGameState>();
+	if (!World || !GS || !HasAuthority()) { return; }
+	const bool bTestMap = GetWorld()->GetMapName().Contains(TEXT("Test"));
+	if (!bMapVoteRequested || bTestMap)
+	{
+		GS->bDeployReady = true;
+		return;
+	}
+	GS->BeginMapVote(45.f);
+	const float Remain = FMath::Max(1.f, GS->MapVoteEndsAt - World->GetTimeSeconds());
+	World->GetTimerManager().SetTimer(MapVoteTimer, this, &AContactGameMode::ResolveMapVoteAndTravel, Remain, false);
+	UE_LOG(LogContact, Display, TEXT("CONTACT: map vote open for %.0f s (%d maps)"), Remain, GS->MapVoteOptions.Num());
+}
+
+void AContactGameMode::AccelerateMapVoteForMajority()
+{
+	UWorld* World = GetWorld();
+	AContactGameState* GS = GetGameState<AContactGameState>();
+	if (!World || !GS || !HasAuthority() || !GS->bMapVoteActive) { return; }
+	World->GetTimerManager().SetTimer(MapVoteTimer, this, &AContactGameMode::ResolveMapVoteAndTravel, 1.5f, false);
+	UE_LOG(LogContact, Display, TEXT("CONTACT: map vote majority (>50%%) reached for %s — resolving in 1.5s"), *GS->MapVoteWinner.ToString());
+}
+
+void AContactGameMode::ResolveMapVoteAndTravel()
+{
+	UWorld* World = GetWorld();
+	AContactGameState* GS = GetGameState<AContactGameState>();
+	if (!World || !GS || !HasAuthority() || !GS->bMapVoteActive) { return; }
+	const FName Winner = GS->ResolveMapVote();
+	const ContactMaps::FMapInfo* Info = ContactMaps::FindMap(Winner);
+	FName CurrentId;
+	if (const AContactMapScenery* Scenery = AContactMapScenery::Find(World)) { CurrentId = Scenery->Layout; }
+	if (Info && Winner != CurrentId)
+	{
+		FString Options;
+		if (GetNetMode() != NM_Standalone) { Options = TEXT("listen"); }
+		UE_LOG(LogContact, Display, TEXT("CONTACT: map vote won by %s -> travelling"), *Winner.ToString());
+		World->ServerTravel(Options.IsEmpty() ? FString(Info->Path) : (FString(Info->Path) + TEXT("?") + Options), true);
+		return;
+	}
+	GS->bDeployReady = true;
+	UE_LOG(LogContact, Display, TEXT("CONTACT: map vote kept %s; deploy ready"), *Winner.ToString());
 }
 
 void AContactGameMode::PollRespawns()

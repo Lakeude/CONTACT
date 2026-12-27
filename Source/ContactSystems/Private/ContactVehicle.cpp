@@ -24,10 +24,12 @@
 #include "Components/BoxComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerController.h"
 #include "Net/UnrealNetwork.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 #include "PhysicsEngine/BodyInstance.h"
 #include "Misc/CommandLine.h"
@@ -61,9 +63,35 @@ AContactVehicle::AContactVehicle()
 	BodyMesh->SetupAttachment(Chassis);
 	BodyMesh->SetRelativeLocation(FVector(0.f, 0.f, -30.f));
 	BodyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	InteriorMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("InteriorMesh"));
+	InteriorMesh->SetupAttachment(Chassis);
+	InteriorMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	InteriorMesh->SetCastShadow(true);
+	InteriorWheelMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("InteriorWheelMesh"));
+	InteriorWheelMesh->SetupAttachment(Chassis);
+	InteriorWheelMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	InteriorWheelMesh->SetCastShadow(true);
+	CabinLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("CabinLight"));
+	CabinLight->SetupAttachment(Chassis);
+	CabinLight->SetIntensityUnits(ELightUnits::Candelas);
+	CabinLight->SetIntensity(0.22f);
+	CabinLight->SetLightColor(FColor(198, 224, 212));
+	CabinLight->SetAttenuationRadius(145.f);
+	CabinLight->SetSourceRadius(16.f);
+	CabinLight->SetCastShadows(false);
+	CabinLight->SetVisibility(false);
 	ModelRoot = CreateDefaultSubobject<USceneComponent>(TEXT("ModelRoot"));
 	ModelRoot->SetupAttachment(Chassis);
 	ModelRoot->SetRelativeLocation(FVector(0.f, 0.f, -118.5f));   // the model's origin is its ground contact (ApplySpec sets the real value)
+	HeliHullMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("HeliHullMesh"));
+	HeliHullMesh->SetupAttachment(ModelRoot);
+	HeliHullMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HeliMainRotorMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("HeliMainRotorMesh"));
+	HeliMainRotorMesh->SetupAttachment(ModelRoot);
+	HeliMainRotorMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HeliTailRotorMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("HeliTailRotorMesh"));
+	HeliTailRotorMesh->SetupAttachment(ModelRoot);
+	HeliTailRotorMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	for (int32 i = 0; i < 4; ++i)
 	{
 		WheelMesh[i] = CreateDefaultSubobject<UProceduralMeshComponent>(*FString::Printf(TEXT("Wheel%d"), i));
@@ -90,6 +118,9 @@ void AContactVehicle::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AContactVehicle, RotorHealth);
 	DOREPLIFETIME(AContactVehicle, BuildCargo);
 	DOREPLIFETIME(AContactVehicle, AmmoCargo);
+	DOREPLIFETIME(AContactVehicle, FuelCargo);
+	DOREPLIFETIME(AContactVehicle, MedicalCargo);
+	DOREPLIFETIME(AContactVehicle, Fuel);
 }
 
 AContactVehicle* AContactVehicle::SpawnVehicle(UWorld* World, const FString& Slug, const FVector& GroundLocation, const FRotator& Rotation)
@@ -241,17 +272,593 @@ void AContactVehicle::BeginPlay()
 			// Imported model unavailable or incomplete: tear it down and use the procedural truck.
 			for (UStaticMeshComponent* M : Model.Meshes) { if (M) { M->DestroyComponent(); } }
 			Model = FContactModelInstance();
-			ContactModels::BuildTruckBody().Build(BodyMesh, false);
+			ContactModels::BuildTruckBody().Build(BodyMesh, true);   // (switched on only for weapons: KeepWeaponSolid)
 			const FContactMeshKit Wheel = ContactModels::BuildWheel(WheelRadiusCm, 30.f);
 			for (int32 i = 0; i < 4; ++i)
 			{
 				Wheel.Build(WheelMesh[i], false);
 			}
 		}
+		// Imported helicopters (Mil Mi-8 & Mil Mi-24 Hind) have their own textured cockpits & single-sided hulls.
+		if (Spec->Slug != TEXT("utility-helicopter") && Spec->Slug != TEXT("light-helicopter"))
+		{
+			BuildInterior();
+		}
 		Recording->SetTargetCamera(DriverCamera);
 	}
 	Chassis->SetMassOverrideInKg(NAME_None, MassKg, true);
 	ActivateCabinCamera();
+}
+
+void AContactVehicle::BuildInterior()
+{
+	if (!InteriorMesh || !Spec || GetNetMode() == NM_DedicatedServer) { return; }
+	FContactMeshKit Kit;
+	auto MakeSec = [&](FName Name) -> FContactMeshSection&
+	{
+		FContactMeshSection& S = Kit.Section(Name);
+		S.MaterialName = Name;
+		S.bCollide = false;
+		return S;
+	};
+	FContactMeshSection& Leather   = MakeSec(TEXT("Veh_DashLeather"));  // 4K pebbled charcoal dash, bolsters, steering rim
+	FContactMeshSection& Perf      = MakeSec(TEXT("Veh_PerfLeather"));  // 4K ventilated perforated leather (seat centers, grips)
+	FContactMeshSection& Fabric    = MakeSec(TEXT("Veh_SeatFabric"));   // 4K woven dark olive/charcoal upholstery & inserts
+	FContactMeshSection& Headliner = MakeSec(TEXT("Veh_Headliner"));    // 4K soft lighter-grey cloth roof liner & sun visors
+	FContactMeshSection& Rubber    = MakeSec(TEXT("Veh_Rubber"));       // 4K ribbed floor mats, pedal pads, shifter boot, seals
+	FContactMeshSection& Metal     = MakeSec(TEXT("Veh_BrushedMetal")); // 4K brushed aluminum bezels, column, switches, frames
+	FContactMeshSection& Chrome    = MakeSec(TEXT("Veh_Chrome"));       // mirror chrome handles, latches, rings, badges
+	FContactMeshSection& Stitch    = MakeSec(TEXT("Veh_Stitch"));       // contrast tan double-stitching piping along seams
+	FContactMeshSection& Gauges    = MakeSec(TEXT("Veh_Gauges"));       // 4K backlit 3-dial instrument cluster (tach/speedo/temp)
+	FContactMeshSection& Mfd       = MakeSec(TEXT("Veh_MFD"));          // 4K glowing tactical green MFD / GPS screen
+	FContactMeshSection& Climate   = MakeSec(TEXT("Veh_Climate"));      // 4K backlit dual-zone HVAC / 4WD / switch panel
+	FContactMeshSection& Dome      = MakeSec(TEXT("Veh_DomeLamp"));     // subtle warm dome/console glow (overridden below)
+	FContactMeshSection& StartBtn  = MakeSec(TEXT("Veh_StartBtn"));     // illuminated red push-to-start ignition button
+
+	const FVector Eye = Geo.ToLocal(Spec->EyeCm);
+	const float CabHalfW = FMath::Clamp(static_cast<float>(Geo.BoxHalf.Y) * 0.76f, 54.f, 96.f);
+	const bool bTracked = (Spec->Kind == EKind::Tracked);
+	const bool bHeli = (Spec->Kind == EKind::Helicopter);
+	const float FloorZ = Eye.Z - 92.f;
+
+	// Floor pan, ribbed rubber floor mats, & transmission tunnel.
+	const float CabFrontX = Eye.X + (bTracked ? 46.f : (bHeli ? 74.f : 60.f));
+	float CabRearX = Eye.X - 68.f;
+	for (const FVector& SModel : Spec->Seats)
+	{
+		const FVector SL = Geo.ToLocal(SModel);
+		CabRearX = FMath::Min(CabRearX, static_cast<float>(SL.X) - 36.f);
+	}
+	const float CabLen = FMath::Clamp(CabFrontX - CabRearX, 115.f, bHeli ? 400.f : 270.f);
+	const float CabMidX = CabFrontX - CabLen * 0.5f;
+	Rubber.AddBox(FTransform(FVector(CabMidX, 0.f, FloorZ)), FVector(CabLen * 0.5f, CabHalfW, 2.5f));
+	// Raised ribbed rubber footwell mats + textured tread strips on driver & passenger sides.
+	for (int32 Side = -1; Side <= 1; Side += 2)
+	{
+		const float MatY = Side * (CabHalfW * 0.48f);
+		Rubber.AddBox(FTransform(FVector(Eye.X + 26.f, MatY, FloorZ + 2.8f)), FVector(24.f, 20.f, 0.7f));
+		for (int32 r = -4; r <= 4; ++r)
+		{
+			Rubber.AddBox(FTransform(FVector(Eye.X + 26.f + r * 4.5f, MatY, FloorZ + 3.6f)), FVector(0.8f, 17.5f, 0.35f));
+		}
+	}
+	// Sloped firewall toe-board at the very front of the footwell.
+	Rubber.AddBox(FTransform(FRotator(-34.f, 0.f, 0.f), FVector(CabFrontX + 2.f, 0.f, FloorZ + 18.f)), FVector(2.5f, CabHalfW - 2.f, 22.f));
+
+	// Rear bulkhead wall behind the cabin (closes off the back so you never see through into empty space).
+	if (!bHeli)
+	{
+		Leather.AddBox(FTransform(FVector(CabRearX, 0.f, FloorZ + 36.f)), FVector(2.5f, CabHalfW - 1.f, 36.f));
+		// Rear window sill trim.
+		Rubber.AddBox(FTransform(FVector(CabRearX + 2.f, 0.f, FloorZ + 72.f)), FVector(3.5f, CabHalfW - 2.f, 2.2f));
+	}
+
+	// Contoured bucket seats (slide rails, padded base, thigh bolsters, lumbar & shoulder wings, dual headrest rods, seatbelts).
+	for (int32 si = 0; si < Spec->Seats.Num(); ++si)
+	{
+		const FVector SL = Geo.ToLocal(Spec->Seats[si]);
+		const float SZ = static_cast<float>(SL.Z) - 18.f;
+		const float RailH = FMath::Max(6.f, (SZ - FloorZ) * 0.44f);
+		const float RailZ = (SZ + FloorZ) * 0.5f;
+		// Twin steel seat-slide rails + pedestal crossbar.
+		for (int32 r = -1; r <= 1; r += 2)
+		{
+			Metal.AddBox(FTransform(FVector(SL.X + 2.f, SL.Y + r * 14.f, RailZ)), FVector(19.f, 1.8f, RailH));
+		}
+		Metal.AddBox(FTransform(FVector(SL.X + 2.f, SL.Y, RailZ + RailH * 0.35f)), FVector(14.f, 15.f, 2.f));
+		// Seat cushion center insert (4K perforated ventilated leather) + sculpted rounded leather thigh bolsters + contrast stitching.
+		Perf.AddProfile(FTransform(FRotator(3.f, 0.f, 0.f), FVector(SL.X + 4.f, SL.Y, SZ)), -20.0, 21.0, 16.5, 4.8, 17.5, 5.2, 4.5, 16, true);
+		for (int32 r = -1; r <= 1; r += 2)
+		{
+			Leather.AddProfile(FTransform(FRotator(4.f, 0.f, 0.f), FVector(SL.X + 4.f, SL.Y + r * 18.5f, SZ + 2.2f)), -19.0, 20.0, 4.2, 5.2, 4.5, 5.8, 3.0, 12, true);
+			Stitch.AddBox(FTransform(FRotator(4.f, 0.f, 0.f), FVector(SL.X + 4.f, SL.Y + r * 15.6f, SZ + 5.6f)), FVector(18.5f, 0.28f, 0.25f));
+		}
+		// Backrest angled 12 deg back: perforated center panel + quilted horizontal ribs + lumbar cushion + side bolsters + shoulder wings.
+		const FTransform BackT(FRotator(-12.f, 0.f, 0.f), FVector(SL.X - 18.f, SL.Y, SZ + 27.f));
+		Perf.AddBox(BackT, FVector(4.6f, 15.5f, 25.f));
+		Fabric.AddBox(BackT * FTransform(FVector(2.2f, 0.f, -10.f)), FVector(2.8f, 14.f, 7.5f)); // lumbar pad
+		for (int32 q = -2; q <= 2; ++q)
+		{
+			Stitch.AddBox(BackT * FTransform(FVector(4.7f, 0.f, q * 7.2f)), FVector(0.22f, 13.8f, 0.25f));
+		}
+		for (int32 r = -1; r <= 1; r += 2)
+		{
+			Leather.AddBox(BackT * FTransform(FVector(2.5f, r * 17.5f, -2.f)), FVector(5.8f, 4.2f, 22.f));
+			Stitch.AddBox(BackT * FTransform(FVector(5.8f, r * 14.6f, -2.f)), FVector(0.24f, 0.26f, 21.f));
+			Leather.AddBox(BackT * FTransform(FVector(1.8f, r * 14.5f, 20.f)), FVector(4.8f, 5.5f, 5.f)); // shoulder wing
+		}
+		// Dual chrome headrest support rods + contoured leather headrest.
+		for (int32 r = -1; r <= 1; r += 2)
+		{
+			Chrome.AddCylinder(FTransform(FRotator(78.f, 0.f, 0.f), FVector(SL.X - 22.f, SL.Y + r * 6.f, SZ + 51.f)), 0.0, 7.5, 0.75, 0.75, 8, true);
+		}
+		Leather.AddProfile(FTransform(FRotator(-6.f, 0.f, 0.f), FVector(SL.X - 22.f, SL.Y, SZ + 61.f)), -4.5, 4.8, 10.5, 7.5, 9.5, 6.8, 3.5, 14, true);
+		// Red/dark seatbelt buckle & shoulder webbing hint on outer edge.
+		const float OuterSign = (SL.Y < 0.f) ? -1.f : 1.f;
+		Metal.AddBox(FTransform(FVector(SL.X - 6.f, SL.Y - OuterSign * 21.f, SZ + 6.f)), FVector(2.5f, 1.4f, 4.f));
+		Rubber.AddBox(BackT * FTransform(FVector(5.2f, OuterSign * 11.f, 8.f)), FVector(0.5f, 2.2f, 18.f));
+	}
+
+	// Sculpted door cards (kept below Eye.Z so side windows stay wide open; open troop-bay sides left clear on Black Hawk).
+	const float DoorTopZ = Eye.Z - (bTracked ? 14.f : 31.f);
+	const float DoorH = FMath::Max(16.f, DoorTopZ - FloorZ);
+	const float DoorFrontX = CabFrontX - 4.f;
+	const float DoorRearX = (bHeli && bCustomHeliMesh) ? (Eye.X - 58.f) : (CabRearX + 2.f);
+	const float DoorLen = FMath::Max(40.f, DoorFrontX - DoorRearX);
+	const float DoorMidX = DoorFrontX - DoorLen * 0.5f;
+	for (int32 Side = -1; Side <= 1; Side += 2)
+	{
+		const float WallY = Side * (CabHalfW - 2.f);
+		// Main leather door card + brushed-metal accent strip + perforated leather inset + rubber sill weatherseal.
+		Leather.AddBox(FTransform(FVector(DoorMidX, WallY, FloorZ + DoorH * 0.5f)), FVector(DoorLen * 0.5f, 2.4f, DoorH * 0.5f));
+		Perf.AddBox(FTransform(FVector(DoorMidX, WallY - Side * 2.4f, DoorTopZ - 11.f)), FVector(DoorLen * 0.44f, 0.8f, 8.f));
+		Metal.AddBox(FTransform(FVector(DoorMidX, WallY - Side * 2.8f, DoorTopZ - 3.2f)), FVector(DoorLen * 0.46f, 0.6f, 1.3f));
+		Rubber.AddBox(FTransform(FVector(DoorMidX, WallY - Side * 1.8f, DoorTopZ + 0.8f)), FVector(DoorLen * 0.5f, 3.2f, 1.4f));
+		// Padded armrest with window-switch bezel, lower map pocket, round speaker grille, & chrome pull handle.
+		Leather.AddProfile(FTransform(FVector(Eye.X - 4.f, WallY - Side * 5.8f, DoorTopZ - 16.f)), -19.0, 19.0, 3.8, 3.0, 3.8, 3.0, 3.5, 12, true);
+		Metal.AddBox(FTransform(FVector(Eye.X + 7.f, WallY - Side * 6.0f, DoorTopZ - 12.6f)), FVector(5.5f, 1.8f, 0.5f));
+		Leather.AddBox(FTransform(FVector(Eye.X + 4.f, WallY - Side * 4.5f, FloorZ + 11.f)), FVector(20.f, 2.4f, 7.5f));
+		Metal.AddDisc(FTransform(FVector(Eye.X + 28.f, WallY - Side * 2.8f, FloorZ + 14.f)), -0.6, 0.6, 8.2, 16);
+		Rubber.AddDisc(FTransform(FVector(Eye.X + 28.f, WallY - Side * 3.1f, FloorZ + 14.f)), -0.3, 0.3, 6.8, 14);
+		Chrome.AddBox(FTransform(FVector(Eye.X + 18.f, WallY - Side * 4.2f, DoorTopZ - 6.5f)), FVector(6.5f, 1.2f, 1.5f));
+		Metal.AddBox(FTransform(FVector(Eye.X + 18.f, WallY - Side * 3.0f, DoorTopZ - 6.5f)), FVector(8.5f, 0.9f, 3.2f));
+	}
+
+	// Soft cloth headliner + overhead console with map lights + dual hinged sun visors.
+	const float RoofZ = Eye.Z + (bHeli ? 32.f : 23.f);
+	Headliner.AddBox(FTransform(FVector(CabMidX - 6.f, 0.f, RoofZ)), FVector(CabLen * 0.45f, CabHalfW - 2.f, 2.2f));
+	Leather.AddBox(FTransform(FVector(Eye.X + 14.f, 0.f, RoofZ - 3.6f)), FVector(20.f, 11.f, 2.2f));
+	for (int32 s = -1; s <= 1; s += 2)
+	{
+		Dome.AddBox(FTransform(FVector(Eye.X + 20.f, s * 4.5f, RoofZ - 5.9f)), FVector(2.2f, 2.2f, 0.35f));
+		Headliner.AddBox(FTransform(FRotator(-22.f, 0.f, 0.f), FVector(Eye.X + 34.f, s * (CabHalfW * 0.46f), RoofZ - 4.2f)), FVector(7.5f, 19.f, 0.9f));
+	}
+	if (bHeli)
+	{
+		// Helicopter overhead breaker/avionics switch panel with toggle switches.
+		Metal.AddBox(FTransform(FRotator(10.f, 0.f, 0.f), FVector(Eye.X + 22.f, 0.f, RoofZ - 6.2f)), FVector(24.f, 14.f, 1.4f));
+		for (int32 r = 0; r < 5; ++r)
+		{
+			for (int32 c = -2; c <= 2; ++c)
+			{
+				Chrome.AddCylinder(FTransform(FRotator(90.f, 0.f, 0.f), FVector(Eye.X + 6.f + r * 7.f, c * 4.4f, RoofZ - 8.2f)), 0.0, 1.8, 0.35, 0.35, 6, true);
+			}
+		}
+	}
+
+	// Layered sculpted dashboard (kept strictly below Eye.Z - 26 so forward windshield sightline is wide open).
+	const float DashX = Eye.X + (bTracked ? 34.f : (bHeli ? 46.f : 44.f));
+	const float DashZ = Eye.Z - (bTracked ? 20.f : (bHeli ? 28.f : 30.f));
+	Leather.AddProfile(FTransform(FVector(DashX, 0.f, DashZ)), -17.0, 18.0, CabHalfW - 1.f, 12.5, CabHalfW - 1.f, 13.5, 4.5, 16, true);
+	// Sloped glare-shield upper dash cowl + contrast tan stitching seam + brushed-metal horizontal accent inlay strip.
+	Leather.AddBox(FTransform(FRotator(-8.f, 0.f, 0.f), FVector(DashX + 2.f, 0.f, DashZ + 12.2f)), FVector(16.5f, CabHalfW - 2.f, 2.4f));
+	Stitch.AddBox(FTransform(FRotator(-8.f, 0.f, 0.f), FVector(DashX - 13.8f, 0.f, DashZ + 14.3f)), FVector(0.28f, CabHalfW - 3.f, 0.25f));
+	Metal.AddBox(FTransform(FVector(DashX - 16.5f, 0.f, DashZ + 4.5f)), FVector(0.9f, CabHalfW - 3.f, 2.2f));
+	// Windshield defroster vent grille & resting wiper blades just past the dash brow.
+	Rubber.AddBox(FTransform(FVector(DashX + 12.f, 0.f, DashZ + 13.2f)), FVector(2.8f, CabHalfW - 14.f, 0.5f));
+	if (!bTracked && !bHeli)
+	{
+		for (int32 w = 0; w < 2; ++w)
+		{
+			Rubber.AddBox(FTransform(FRotator(0.f, 4.f, 0.f), FVector(DashX + 19.f, (w == 0 ? -24.f : 18.f), DashZ + 13.5f)), FVector(0.8f, 22.f, 0.8f));
+		}
+	}
+	// Lower knee bolster & passenger-side glovebox + chrome latch + rugged grab handle.
+	Leather.AddBox(FTransform(FRotator(14.f, 0.f, 0.f), FVector(DashX - 11.f, 0.f, DashZ - 14.f)), FVector(6.f, CabHalfW - 3.f, 6.f));
+	const float PassSign = (Eye.Y < 0.f) ? 1.f : -1.f;
+	const float PassY = PassSign * (CabHalfW * 0.48f);
+	Leather.AddBox(FTransform(FVector(DashX - 16.2f, PassY, DashZ - 5.f)), FVector(1.5f, 19.f, 7.f));
+	Chrome.AddBox(FTransform(FVector(DashX - 17.8f, PassY - PassSign * 8.f, DashZ + 0.2f)), FVector(0.9f, 3.8f, 1.1f));
+	Leather.AddCylinder(FTransform(FRotator(0.f, 90.f, 0.f), FVector(DashX - 20.5f, PassY - 12.f, DashZ + 9.2f)), 0.0, 24.0, 1.7, 1.7, 10, true);
+	for (int32 e = -1; e <= 1; e += 2)
+	{
+		Metal.AddBox(FTransform(FVector(DashX - 18.f, PassY + e * 12.f, DashZ + 9.2f)), FVector(3.f, 1.8f, 2.2f));
+	}
+	// 4 slatted HVAC air vents across the dash.
+	for (const float Vy : { -(CabHalfW - 12.f), -16.f, 16.f, (CabHalfW - 12.f) })
+	{
+		Rubber.AddBox(FTransform(FVector(DashX - 16.8f, Vy, DashZ + 7.f)), FVector(0.9f, 4.8f, 2.6f));
+		for (int32 s = -1; s <= 1; ++s)
+		{
+			Metal.AddBox(FTransform(FVector(DashX - 17.7f, Vy, DashZ + 7.f + s * 1.1f)), FVector(0.35f, 4.2f, 0.28f));
+		}
+	}
+
+	// Instrument binnacle hood + 4K backlit 3-dial gauge cluster (Veh_Gauges) + aligned chrome bezel rings.
+	Leather.AddProfile(FTransform(FVector(DashX - 5.f, Eye.Y, DashZ + 14.5f)), -12.0, 11.0, 19.5, 6.4, 20.5, 5.4, 3.2, 16, true);
+	Stitch.AddBox(FTransform(FVector(DashX - 16.5f, Eye.Y, DashZ + 19.8f)), FVector(0.24f, 17.5f, 0.22f));
+	Gauges.AddBox(FTransform(FRotator(18.f, 0.f, 0.f), FVector(DashX - 16.2f, Eye.Y, DashZ + 12.0f)), FVector(0.45f, 16.0f, 6.2f));
+	for (int32 g = -1; g <= 1; ++g)
+	{
+		const double R = (g == 0) ? 4.4 : 3.4;
+		Chrome.AddCylinder(FTransform(FRotator(18.f, 0.f, 0.f), FVector(DashX - 17.0f, Eye.Y + g * 10.3f, DashZ + 11.8f)), -0.65, 0.65, R, R, 18, false);
+	}
+	if (bHeli)
+	{
+		// Co-pilot instrument binnacle + second glowing MFD on helicopter flight deck.
+		Leather.AddProfile(FTransform(FVector(DashX - 5.f, -Eye.Y, DashZ + 14.5f)), -12.0, 11.0, 19.5, 6.2, 20.5, 5.2, 3.2, 16, true);
+		Gauges.AddBox(FTransform(FRotator(18.f, 0.f, 0.f), FVector(DashX - 16.2f, -Eye.Y, DashZ + 11.8f)), FVector(0.45f, 15.8f, 5.6f));
+		Mfd.AddBox(FTransform(FRotator(18.f, 0.f, 0.f), FVector(DashX - 16.6f, Eye.Y + 21.f, DashZ + 1.5f)), FVector(0.45f, 7.5f, 6.0f));
+	}
+
+	// Center console + padded lid with stitching + 4K tactical MFD + 4K backlit HVAC/4WD panel + rotary knobs + push-to-start + cupholders.
+	Leather.AddBox(FTransform(FVector(Eye.X + 4.f, 0.f, FloorZ + 17.f)), FVector(46.f, 12.5f, 17.f));
+	Leather.AddProfile(FTransform(FVector(Eye.X - 24.f, 0.f, FloorZ + 35.5f)), -18.0, 18.0, 11.8, 3.0, 11.8, 3.0, 3.8, 12, true);
+	for (int32 s = -1; s <= 1; s += 2)
+	{
+		Stitch.AddBox(FTransform(FVector(Eye.X - 24.f, s * 9.8f, FloorZ + 38.6f)), FVector(16.5f, 0.24f, 0.22f));
+	}
+	Metal.AddBox(FTransform(FRotator(18.f, 0.f, 0.f), FVector(DashX - 15.6f, 0.f, DashZ + 1.5f)), FVector(1.4f, 12.4f, 10.6f));
+	Mfd.AddBox(FTransform(FRotator(18.f, 0.f, 0.f), FVector(DashX - 17.1f, 0.f, DashZ + 4.8f)), FVector(0.32f, 10.8f, 5.4f));
+	Climate.AddBox(FTransform(FRotator(18.f, 0.f, 0.f), FVector(DashX - 17.0f, 0.f, DashZ - 4.8f)), FVector(0.32f, 9.8f, 4.2f));
+	for (int32 k = -1; k <= 1; k += 2)
+	{
+		Chrome.AddCylinder(FTransform(FRotator(18.f, 0.f, 0.f), FVector(DashX - 16.8f, k * 10.8f, DashZ - 4.8f)), -1.5, 0.6, 1.8, 1.6, 14, true);
+		Rubber.AddCylinder(FTransform(FRotator(18.f, 0.f, 0.f), FVector(DashX - 17.6f, k * 10.8f, DashZ - 4.8f)), -0.6, 0.3, 1.3, 1.3, 12, true);
+	}
+	// Illuminated red push-to-start button with chrome bezel to the right of the steering column.
+	Chrome.AddCylinder(FTransform(FRotator(18.f, 0.f, 0.f), FVector(DashX - 16.8f, Eye.Y + 14.5f, DashZ + 4.5f)), -0.8, 0.4, 2.0, 2.0, 14, false);
+	StartBtn.AddCylinder(FTransform(FRotator(18.f, 0.f, 0.f), FVector(DashX - 17.2f, Eye.Y + 14.5f, DashZ + 4.5f)), -0.4, 0.3, 1.4, 1.4, 14, true);
+	for (int32 c = -1; c <= 1; c += 2)
+	{
+		Rubber.AddCylinder(FTransform(FRotator(90.f, 0.f, 0.f), FVector(Eye.X - 2.f, c * 4.8f, FloorZ + 34.f)), -2.0, 0.5, 3.8, 3.8, 14, false);
+		Chrome.AddCylinder(FTransform(FRotator(90.f, 0.f, 0.f), FVector(Eye.X - 2.f, c * 4.8f, FloorZ + 34.3f)), -0.2, 0.35, 4.1, 4.1, 14, false);
+	}
+
+	// Pedals with steel arms & ribbed rubber pads.
+	for (int32 p = 0; p < 2; ++p)
+	{
+		const float Py = Eye.Y + (p == 0 ? -6.5f : 6.0f);
+		Metal.AddCylinder(FTransform(FRotator(68.f, 0.f, 0.f), FVector(DashX + 5.f, Py, FloorZ + 12.f)), 0.0, 18.0, 0.9, 0.9, 8, true);
+		Rubber.AddBox(FTransform(FRotator(28.f, 0.f, 0.f), FVector(DashX + 4.f, Py, FloorZ + 11.f)), FVector(1.1f, p == 0 ? 4.2f : 2.8f, p == 0 ? 5.2f : 6.6f));
+		Chrome.AddBox(FTransform(FRotator(28.f, 0.f, 0.f), FVector(DashX + 3.1f, Py, FloorZ + 11.f)), FVector(0.3f, p == 0 ? 3.2f : 2.0f, p == 0 ? 4.0f : 5.2f));
+	}
+
+	if (bHeli)
+	{
+		// Helicopter cyclic stick (with rubber gaiter boot & trigger grip) and collective lever (with twist throttle & head).
+		Rubber.AddCylinder(FTransform(FRotator(90.f, 0.f, 0.f), FVector(Eye.X + 16.f, Eye.Y, FloorZ + 2.5f)), 0.0, 9.0, 6.0, 2.6, 12, true);
+		Metal.AddCylinder(FTransform(FRotator(80.f, 0.f, 0.f), FVector(Eye.X + 16.f, Eye.Y, FloorZ + 9.f)), 0.0, 46.0, 1.5, 1.4, 10, true);
+		Leather.AddCylinder(FTransform(FRotator(70.f, 0.f, 0.f), FVector(Eye.X + 10.f, Eye.Y, FloorZ + 52.f)), 0.0, 13.0, 2.3, 2.6, 10, true);
+		Metal.AddBox(FTransform(FVector(Eye.X + 13.f, Eye.Y, FloorZ + 62.f)), FVector(2.2f, 2.8f, 2.0f)); // cyclic hat switch head
+		Metal.AddCylinder(FTransform(FRotator(25.f, 0.f, 0.f), FVector(Eye.X - 6.f, Eye.Y - 26.f, FloorZ + 22.f)), 0.0, 42.0, 1.4, 1.4, 10, true);
+		Rubber.AddCylinder(FTransform(FRotator(25.f, 0.f, 0.f), FVector(Eye.X + 22.f, Eye.Y - 26.f, FloorZ + 36.f)), 0.0, 13.0, 2.6, 2.6, 10, true);
+		Metal.AddBox(FTransform(FVector(Eye.X + 34.f, Eye.Y - 26.f, FloorZ + 43.f)), FVector(4.5f, 3.8f, 3.2f)); // collective switch box
+	}
+	else if (bTracked)
+	{
+		// Armored dual steering tillers & thick periscope brow framing the vision slot.
+		for (int32 s = -1; s <= 1; s += 2)
+		{
+			Rubber.AddCylinder(FTransform(FRotator(90.f, 0.f, 0.f), FVector(Eye.X + 20.f, Eye.Y + s * 14.f, FloorZ + 2.5f)), 0.0, 8.0, 5.2, 2.5, 10, true);
+			Metal.AddCylinder(FTransform(FRotator(78.f, 0.f, 0.f), FVector(Eye.X + 20.f, Eye.Y + s * 14.f, FloorZ + 10.f)), 0.0, 46.0, 1.6, 1.6, 10, true);
+			Leather.AddCylinder(FTransform(FRotator(78.f, 0.f, 0.f), FVector(Eye.X + 12.f, Eye.Y + s * 14.f, FloorZ + 52.f)), 0.0, 11.0, 2.4, 2.4, 10, true);
+		}
+		Leather.AddBox(FTransform(FVector(DashX - 2.f, Eye.Y, Eye.Z + 12.f)), FVector(12.f, 44.f, 6.f));
+		Metal.AddBox(FTransform(FVector(DashX - 10.f, Eye.Y - 28.f, Eye.Z)), FVector(4.f, 3.f, 12.f));
+		Metal.AddBox(FTransform(FVector(DashX - 10.f, Eye.Y + 28.f, Eye.Z)), FVector(4.f, 3.f, 12.f));
+	}
+	else
+	{
+		// Gear shifter (pleated rubber boot + chrome shaft + leather shift knob), secondary 4WD transfer lever, & handbrake.
+		Rubber.AddCylinder(FTransform(FRotator(90.f, 0.f, 0.f), FVector(Eye.X + 14.f, -2.5f, FloorZ + 33.f)), 0.0, 8.0, 5.5, 2.4, 12, true);
+		Chrome.AddCylinder(FTransform(FRotator(78.f, 0.f, 0.f), FVector(Eye.X + 14.f, -2.5f, FloorZ + 39.f)), 0.0, 14.0, 1.0, 1.0, 10, true);
+		Leather.AddProfile(FTransform(FVector(Eye.X + 11.f, -2.5f, FloorZ + 53.f)), -2.8, 2.8, 2.6, 3.2, 2.4, 2.8, 2.2, 12, true);
+		Rubber.AddCylinder(FTransform(FRotator(90.f, 0.f, 0.f), FVector(Eye.X + 20.f, 5.8f, FloorZ + 33.f)), 0.0, 5.0, 3.2, 1.6, 10, true);
+		Metal.AddCylinder(FTransform(FRotator(72.f, 0.f, 0.f), FVector(Eye.X + 20.f, 5.8f, FloorZ + 37.f)), 0.0, 9.5, 0.85, 0.85, 8, true);
+		Rubber.AddProfile(FTransform(FVector(Eye.X + 17.5f, 5.8f, FloorZ + 46.5f)), -2.0, 2.0, 1.9, 2.2, 1.8, 2.0, 2.0, 10, true);
+		Metal.AddBox(FTransform(FRotator(22.f, 0.f, 0.f), FVector(Eye.X - 6.f, 5.5f, FloorZ + 36.f)), FVector(12.f, 1.5f, 1.8f));
+		Chrome.AddCylinder(FTransform(FRotator(22.f, 0.f, 0.f), FVector(Eye.X + 6.f, 5.5f, FloorZ + 40.5f)), 0.0, 1.6, 0.85, 0.85, 8, true);
+		// Slim A-pillars (with rugged assist grab handles) & B-pillars (with chrome seatbelt shoulder anchors) + rearview mirror.
+		for (int32 Side = -1; Side <= 1; Side += 2)
+		{
+			Headliner.AddBox(FTransform(FRotator(-28.f, 0.f, 0.f), FVector(DashX + 4.f, Side * (CabHalfW - 4.f), Eye.Z - 4.f)), FVector(3.2f, 3.2f, 30.f));
+			Leather.AddCylinder(FTransform(FRotator(62.f, 0.f, 0.f), FVector(DashX - 1.5f, Side * (CabHalfW - 8.2f), Eye.Z - 11.f)), 0.0, 20.0, 1.35, 1.35, 10, true);
+			Leather.AddBox(FTransform(FVector(Eye.X - 34.f, Side * (CabHalfW - 3.f), Eye.Z - 8.f)), FVector(4.5f, 3.0f, 34.f));
+			Chrome.AddBox(FTransform(FVector(Eye.X - 31.f, Side * (CabHalfW - 6.0f), Eye.Z + 8.f)), FVector(2.2f, 0.9f, 3.2f));
+			Rubber.AddBox(FTransform(FRotator(16.f, 0.f, Side * -8.f), FVector(Eye.X - 24.f, Side * (CabHalfW - 7.5f), Eye.Z - 24.f)), FVector(0.4f, 2.2f, 32.f));
+		}
+		Metal.AddCylinder(FTransform(FRotator(55.f, 0.f, 0.f), FVector(DashX - 5.f, 0.f, RoofZ - 2.f)), -10.0, 2.0, 0.8, 0.8, 8, true);
+		Leather.AddBox(FTransform(FVector(DashX - 7.f, 0.f, Eye.Z + 14.5f)), FVector(1.3f, 12.2f, 3.6f));
+		Chrome.AddBox(FTransform(FVector(DashX - 8.1f, 0.f, Eye.Z + 14.5f)), FVector(0.35f, 11.2f, 2.8f));
+		// Steering column shroud + dual turn-signal / wiper stalks + sculpted procedural wheel.
+		const FVector WheelPos(DashX - 18.f, Eye.Y, DashZ + 8.f);
+		Leather.AddCylinder(FTransform(FRotator(-26.f, 0.f, 0.f), WheelPos + FVector(10.f, 0.f, -4.f)), -10.0, 17.0, 4.2, 5.2, 12, true);
+		for (int32 s = -1; s <= 1; s += 2)
+		{
+			Rubber.AddCylinder(FTransform(FRotator(0.f, 90.f, 0.f), WheelPos + FVector(7.f, s * 4.5f, 0.f)), 0.0, s * 11.5, 0.85, 1.15, 8, true);
+		}
+		if (InteriorWheelMesh && !Model.Pivot(TEXT("steering_wheel")))
+		{
+			FContactMeshKit WKit;
+			FContactMeshSection& WLeather = WKit.Section(TEXT("Veh_DashLeather")); WLeather.MaterialName = TEXT("Veh_DashLeather"); WLeather.bCollide = false;
+			FContactMeshSection& WPerf = WKit.Section(TEXT("Veh_PerfLeather")); WPerf.MaterialName = TEXT("Veh_PerfLeather"); WPerf.bCollide = false;
+			FContactMeshSection& WMet = WKit.Section(TEXT("Veh_BrushedMetal")); WMet.MaterialName = TEXT("Veh_BrushedMetal"); WMet.bCollide = false;
+			FContactMeshSection& WChr = WKit.Section(TEXT("Veh_Chrome")); WChr.MaterialName = TEXT("Veh_Chrome"); WChr.bCollide = false;
+			// Padded airbag horn pad + chrome center ring + 3 sporty brushed-metal spokes + 24-segment leather/perforated rim with thumb grips.
+			WLeather.AddProfile(FTransform::Identity, -2.6, 2.4, 6.2, 5.6, 5.8, 5.2, 3.0, 14, true);
+			WChr.AddCylinder(FTransform(FVector(-2.7f, 0.f, 0.f)), -0.35, 0.35, 2.4, 2.4, 14, false);
+			constexpr int32 Segs = 24;
+			constexpr float RimR = 17.2f;
+			for (int32 s = 0; s < Segs; ++s)
+			{
+				const float A0 = 2.f * PI * s / Segs;
+				const float A1 = 2.f * PI * (s + 1) / Segs;
+				const float Am = 0.5f * (A0 + A1);
+				const float Deg = FMath::RadiansToDegrees(Am);
+				const float SegLen = RimR * (A1 - A0) * 0.58f;
+				const bool bSideGrip = (Deg < 42.f || Deg > 318.f || (Deg > 138.f && Deg < 222.f));
+				const float ThumbBoost = (FMath::Abs(Deg - 18.f) < 14.f || FMath::Abs(Deg - 162.f) < 14.f) ? 1.28f : 1.f;
+				(bSideGrip ? WPerf : WLeather).AddBox(FTransform(FRotator(0.f, 0.f, Deg), FVector(0.f, FMath::Cos(Am) * RimR, FMath::Sin(Am) * RimR)), FVector(1.9f * ThumbBoost, 1.9f * ThumbBoost, SegLen));
+			}
+			for (const float SpokeDeg : { 0.f, 180.f, 270.f })
+			{
+				const float Rad = FMath::DegreesToRadians(SpokeDeg);
+				WMet.AddBox(FTransform(FRotator(0.f, 0.f, SpokeDeg), FVector(0.4f, FMath::Cos(Rad) * 10.8f, FMath::Sin(Rad) * 10.8f)), FVector(1.1f, 6.4f, 2.0f));
+			}
+			WKit.Build(InteriorWheelMesh, false);
+			InteriorWheelMesh->SetRelativeLocationAndRotation(WheelPos, FRotator(-26.f, 0.f, 0.f));
+		}
+	}
+
+	Kit.Build(InteriorMesh, false);
+	// Warm subtle glow on overhead dome map lamps & red push-to-start ignition button.
+	if (UMaterialInterface* LampParent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Veh_Lamp.M_Veh_Lamp"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		for (int32 i = 0; i < Kit.Sections.Num(); ++i)
+		{
+			const FName N = Kit.Sections[i].MaterialName;
+			if (N == TEXT("Veh_DomeLamp") || N == TEXT("Veh_StartBtn"))
+			{
+				if (UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(LampParent, InteriorMesh))
+				{
+					Mid->SetVectorParameterValue(TEXT("Tint"), N == TEXT("Veh_StartBtn") ? FLinearColor(1.0f, 0.14f, 0.08f, 1.f) : FLinearColor(1.0f, 0.90f, 0.72f, 1.f));
+					Mid->SetScalarParameterValue(TEXT("EmissiveStrength"), N == TEXT("Veh_StartBtn") ? 3.4f : 2.2f);
+					InteriorMesh->SetMaterial(i, Mid);
+				}
+			}
+		}
+	}
+	if (CabinLight)
+	{
+		CabinLight->SetRelativeLocation(FVector(DashX - 24.f, 0.f, Eye.Z + 4.f));
+		CabinLight->SetVisibility(true);
+	}
+}
+
+void AContactVehicle::BuildBlackHawkMesh()
+{
+	if (!HeliHullMesh || !HeliMainRotorMesh || !HeliTailRotorMesh || GetNetMode() == NM_DedicatedServer) { return; }
+	// Hide the imported white/navy civilian rescue chopper meshes (keep Model & its pivots alive for UsesImportedModel() & flight tests).
+	for (UStaticMeshComponent* M : Model.Meshes)
+	{
+		if (M)
+		{
+			M->SetVisibility(false, true);
+			M->SetCastShadow(false);
+		}
+	}
+	bCustomHeliMesh = true;
+
+	// All coordinates are in ModelRoot space (ground at Z = 0, forward +X, right +Y, pilot eye at (300, -45, 192)).
+	FContactMeshKit Kit;
+	auto Sec = [&](FName Name) -> FContactMeshSection&
+	{
+		FContactMeshSection& S = Kit.Section(Name);
+		S.MaterialName = Name;
+		S.bCollide = false;
+		return S;
+	};
+	FContactMeshSection& Hull      = Sec(TEXT("Veh_BlackHawk"));    // matte CARC olive-charcoal stealth armor
+	FContactMeshSection& Metal     = Sec(TEXT("Veh_BrushedMetal")); // titanium struts, mast, gun mounts, intakes, rocket pods
+	FContactMeshSection& Rubber    = Sec(TEXT("Veh_Rubber"));       // tires, HIRSS exhausts, window gaskets, rotor grips
+	FContactMeshSection& Chrome    = Sec(TEXT("Veh_Chrome"));       // oleo shock pistons, pitot tubes, wire-cutter edges
+	FContactMeshSection& Leather   = Sec(TEXT("Veh_DashLeather"));  // dark tactical inner bulkheads & troop-bay padding
+	FContactMeshSection& LampRed   = Sec(TEXT("LampRed"));
+	FContactMeshSection& LampGreen = Sec(TEXT("LampGreen"));
+	FContactMeshSection& LampWhite = Sec(TEXT("LampWhite"));
+
+	// 1. Chiseled nose cone + pitot probes + FLIR chin sensor turret.
+	Hull.AddProfile(FTransform(FVector(0.f, 0.f, 114.f)), 375.0, 505.0, 98.0, 44.0, 38.0, 22.0, 3.6, 18, true);
+	Hull.AddProfile(FTransform(FVector(0.f, 0.f, 112.f)), 505.0, 538.0, 38.0, 22.0, 10.0, 8.0, 2.2, 14, true);
+	Hull.AddBox(FTransform(FRotator(18.f, 0.f, 0.f), FVector(430.f, 0.f, 148.f)), FVector(52.f, 82.f, 10.f)); // sloped upper nose glare deck
+	for (int32 s = -1; s <= 1; s += 2)
+	{
+		Chrome.AddCylinder(FTransform(FVector(0.f, s * 28.f, 128.f)), 515.0, 565.0, 0.8, 0.5, 8, true);
+	}
+	// Chin FLIR turret ball + dual optical lenses.
+	Metal.AddCylinder(FTransform(FRotator(90.f, 0.f, 0.f), FVector(462.f, 0.f, 74.f)), -10.0, 10.0, 12.0, 14.0, 12, true);
+	Rubber.AddProfile(FTransform(FVector(462.f, 0.f, 56.f)), -16.0, 16.0, 15.0, 14.0, 15.0, 14.0, 2.0, 16, true);
+	Chrome.AddCylinder(FTransform(FVector(476.f, -5.f, 56.f)), 0.0, 4.0, 4.2, 4.2, 12, true);
+	Chrome.AddCylinder(FTransform(FVector(476.f, 5.f, 56.f)), 0.0, 3.5, 2.8, 2.8, 12, true);
+	// Twin chin landing lights.
+	for (int32 s = -1; s <= 1; s += 2)
+	{
+		LampWhite.AddCylinder(FTransform(FVector(415.f, s * 42.f, 72.f)), 0.0, 3.5, 5.5, 5.5, 12, true);
+	}
+
+	// 2. Cockpit armored lower tub + slim windshield & canopy pillars (wide open glass view around Eye=(300,-45,192)).
+	Hull.AddProfile(FTransform(FVector(0.f, 0.f, 108.f)), 215.0, 382.0, 118.0, 44.0, 98.0, 44.0, 5.0, 18, true);
+	// Center windshield spine & upper brow + left/right raked A-pillars + wire-cutter blades.
+	Hull.AddBox(FTransform(FRotator(-38.f, 0.f, 0.f), FVector(374.f, 0.f, 198.f)), FVector(6.f, 5.5f, 48.f));
+	Hull.AddBox(FTransform(FVector(338.f, 0.f, 236.f)), FVector(22.f, 104.f, 7.f));
+	for (int32 s = -1; s <= 1; s += 2)
+	{
+		Hull.AddBox(FTransform(FRotator(-36.f, 0.f, 0.f), FVector(366.f, s * 96.f, 196.f)), FVector(7.f, 6.f, 48.f));
+		Hull.AddBox(FTransform(FVector(216.f, s * 114.f, 190.f)), FVector(9.f, 5.f, 48.f));
+		// Armored cockpit lower door panel (kept below Z=156 so side windows stay clear).
+		Hull.AddBox(FTransform(FVector(294.f, s * 112.f, 122.f)), FVector(72.f, 4.f, 34.f));
+	}
+	// Upper & lower wire-strike protection blades.
+	Metal.AddBox(FTransform(FRotator(-22.f, 0.f, 0.f), FVector(364.f, 0.f, 256.f)), FVector(12.f, 1.4f, 16.f));
+	Chrome.AddBox(FTransform(FRotator(-22.f, 0.f, 0.f), FVector(375.f, 0.f, 256.f)), FVector(1.5f, 0.6f, 16.f));
+	Metal.AddBox(FTransform(FRotator(24.f, 0.f, 0.f), FVector(392.f, 0.f, 56.f)), FVector(10.f, 1.4f, 12.f));
+
+	// 3. Main troop cabin belly, roof deck, & open framed sliding-door troop bay (with parked aft sliding doors & door-gun mounts).
+	Hull.AddBox(FTransform(FVector(32.f, 0.f, 74.f)), FVector(188.f, 118.f, 14.f));   // armored belly floor
+	Hull.AddBox(FTransform(FVector(32.f, 0.f, 248.f)), FVector(195.f, 116.f, 12.f)); // cabin roof deck
+	Leather.AddBox(FTransform(FVector(-148.f, 0.f, 160.f)), FVector(6.f, 112.f, 80.f)); // rear cabin bulkhead
+	for (int32 s = -1; s <= 1; s += 2)
+	{
+		// Vertical door frame posts & sliding-door rails.
+		Hull.AddBox(FTransform(FVector(-90.f, s * 114.f, 162.f)), FVector(10.f, 5.f, 78.f));
+		Metal.AddBox(FTransform(FVector(-45.f, s * 120.f, 86.f)), FVector(140.f, 2.2f, 2.5f));
+		Metal.AddBox(FTransform(FVector(-45.f, s * 120.f, 238.f)), FVector(140.f, 2.2f, 2.5f));
+		// Sliding cargo door parked aft-open with recessed gunner window frame.
+		Hull.AddBox(FTransform(FVector(-148.f, s * 123.f, 160.f)), FVector(62.f, 3.8f, 72.f));
+		Rubber.AddBox(FTransform(FVector(-148.f, s * 127.f, 178.f)), FVector(28.f, 1.2f, 20.f));
+		// Forward crew-chief door-gun pintle mount (M134/M240 silhouette).
+		Metal.AddCylinder(FTransform(FRotator(90.f, 0.f, 0.f), FVector(168.f, s * 122.f, 115.f)), 0.0, 38.0, 2.2, 2.0, 8, true);
+		Rubber.AddBox(FTransform(FRotator(0.f, s * 12.f, 0.f), FVector(168.f, s * 136.f, 155.f)), FVector(18.f, 6.f, 7.f));
+		Metal.AddCylinder(FTransform(FRotator(0.f, s * 90.f, 0.f), FVector(168.f, s * 140.f, 156.f)), 0.0, 48.0, 1.4, 1.2, 8, true);
+	}
+
+	// 4. Aft fuselage transition tapering into octagonal tail boom + swept vertical stabilizer + low horizontal stabilator.
+	Hull.AddProfile(FTransform(FVector(0.f, 0.f, 168.f)), -310.0, -142.0, 52.0, 46.0, 116.0, 92.0, 4.2, 18, true);
+	Hull.AddProfile(FTransform(FVector(0.f, 0.f, 186.f)), -620.0, -305.0, 34.0, 34.0, 52.0, 46.0, 4.0, 14, true);
+	Hull.AddProfile(FTransform(FVector(0.f, 0.f, 198.f)), -895.0, -615.0, 20.0, 26.0, 34.0, 34.0, 4.0, 12, true);
+	// Swept vertical tail pylon (canted back ~32 deg) & tail gearbox pod.
+	Hull.AddBox(FTransform(FRotator(-32.f, 0.f, 0.f), FVector(-892.f, 0.f, 298.f)), FVector(64.f, 12.f, 108.f));
+	Hull.AddBox(FTransform(FRotator(-32.f, 0.f, 0.f), FVector(-925.f, 0.f, 392.f)), FVector(42.f, 10.f, 14.f));
+	Metal.AddCylinder(FTransform(FRotator(0.f, 90.f, 18.f), FVector(-925.f, 12.f, 372.f)), 0.0, 28.0, 14.0, 11.0, 12, true);
+	// Signature low-mounted UH-60 horizontal stabilator.
+	Hull.AddBox(FTransform(FRotator(4.f, 0.f, 0.f), FVector(-895.f, 0.f, 184.f)), FVector(46.f, 178.f, 6.f));
+	// Red anti-collision strobe beacons atop tail fin & under belly.
+	LampRed.AddCylinder(FTransform(FRotator(90.f, 0.f, 0.f), FVector(-936.f, 0.f, 408.f)), 0.0, 7.0, 5.0, 4.0, 10, true);
+	LampRed.AddCylinder(FTransform(FRotator(90.f, 0.f, 0.f), FVector(-200.f, 0.f, 114.f)), -6.0, 0.0, 4.5, 4.5, 10, true);
+	// Communications whip antennas & dorsal towel-bar HF antenna.
+	for (const float Ax : { -420.f, -540.f })
+	{
+		Metal.AddCylinder(FTransform(FRotator(-18.f, 0.f, 0.f), FVector(Ax, 10.f, 224.f)), 0.0, 62.0, 0.7, 0.4, 6, true);
+	}
+
+	// 5. Twin-turbine engine deck, doghouse fairing, flared intakes, & HIRSS infrared exhaust suppressors.
+	Hull.AddProfile(FTransform(FVector(0.f, 0.f, 288.f)), -140.0, 250.0, 62.0, 34.0, 54.0, 30.0, 3.8, 16, true);
+	Hull.AddProfile(FTransform(FVector(0.f, 0.f, 282.f)), 245.0, 330.0, 54.0, 30.0, 16.0, 12.0, 3.2, 12, true); // forward aerodynamic fairing
+	for (int32 s = -1; s <= 1; s += 2)
+	{
+		Hull.AddProfile(FTransform(FVector(0.f, s * 64.f, 280.f)), -110.0, 175.0, 32.0, 28.0, 28.0, 26.0, 3.2, 14, true);
+		Metal.AddCylinder(FTransform(FVector(176.f, s * 64.f, 280.f)), -2.0, 8.0, 22.0, 24.0, 16, false); // turbine intake lip
+		Rubber.AddCylinder(FTransform(FVector(172.f, s * 64.f, 280.f)), -4.0, 2.0, 20.0, 20.0, 14, true); // dark compressor face
+		// HIRSS angled exhaust suppressor box.
+		Rubber.AddBox(FTransform(FRotator(0.f, s * 18.f, 0.f), FVector(-82.f, s * 96.f, 280.f)), FVector(46.f, 16.f, 18.f));
+		Metal.AddBox(FTransform(FRotator(0.f, s * 18.f, 0.f), FVector(-118.f, s * 106.f, 280.f)), FVector(12.f, 12.f, 14.f));
+	}
+	// Rotor mast & swashplate collar.
+	Metal.AddCylinder(FTransform(FRotator(90.f, 0.f, 0.f), FVector(45.f, 0.f, 318.f)), 0.0, 64.0, 14.0, 11.0, 16, true);
+	Rubber.AddCylinder(FTransform(FRotator(90.f, 0.f, 0.f), FVector(45.f, 0.f, 344.f)), 0.0, 10.0, 26.0, 24.0, 16, true);
+
+	// 6. ESSS stub wings + 2x external auxiliary fuel tanks + 2x 19-tube Hydra-70 rocket pods + wingtip nav lights.
+	for (int32 s = -1; s <= 1; s += 2)
+	{
+		Hull.AddBox(FTransform(FRotator(0.f, s * -6.f, s * 5.f), FVector(52.f, s * 196.f, 222.f)), FVector(48.f, 84.f, 8.f));
+		// Inner pylon + external auxiliary fuel tank.
+		Metal.AddBox(FTransform(FVector(52.f, s * 176.f, 204.f)), FVector(34.f, 6.f, 16.f));
+		Hull.AddProfile(FTransform(FVector(46.f, s * 176.f, 168.f)), -95.0, 105.0, 24.0, 24.0, 26.0, 26.0, 2.0, 16, true);
+		Hull.AddProfile(FTransform(FVector(46.f, s * 176.f, 168.f)), 105.0, 152.0, 26.0, 26.0, 4.0, 4.0, 2.0, 14, true);
+		Hull.AddProfile(FTransform(FVector(46.f, s * 176.f, 168.f)), -142.0, -95.0, 6.0, 6.0, 24.0, 24.0, 2.0, 14, true);
+		// Outer pylon + 19-tube Hydra-70 rocket pod.
+		Metal.AddBox(FTransform(FVector(46.f, s * 248.f, 200.f)), FVector(28.f, 5.f, 14.f));
+		Metal.AddCylinder(FTransform(FVector(46.f, s * 248.f, 172.f)), -78.0, 78.0, 16.0, 16.0, 16, true);
+		Rubber.AddCylinder(FTransform(FVector(126.f, s * 248.f, 172.f)), -2.0, 3.0, 14.5, 14.5, 16, true);
+		// Wingtip nav light (red port / green starboard).
+		(s < 0 ? LampRed : LampGreen).AddBox(FTransform(FVector(46.f, s * 282.f, 214.f)), FVector(8.f, 4.f, 4.f));
+	}
+
+	// 7. Heavy-duty trailing-arm tricycle (taildragger) wheeled landing gear touching Z = 0.
+	for (int32 s = -1; s <= 1; s += 2)
+	{
+		// Main trailing-arm strut + chrome oleo shock + chunky rubber tire (R=36 cm, hub at Z=36).
+		Metal.AddBox(FTransform(FRotator(34.f, 0.f, s * 22.f), FVector(205.f, s * 130.f, 64.f)), FVector(38.f, 6.f, 8.f));
+		Chrome.AddCylinder(FTransform(FRotator(64.f, 0.f, s * 20.f), FVector(214.f, s * 142.f, 46.f)), 0.0, 62.0, 4.5, 4.2, 10, true);
+		Rubber.AddDisc(FTransform(FVector(226.f, s * 158.f, 36.f)), -12.0, 12.0, 36.0, 24);
+		Metal.AddDisc(FTransform(FVector(226.f, s * 158.f, 36.f)), -13.0, 13.0, 16.0, 16);
+	}
+	// Aft tailwheel strut + rubber tailwheel (R=22 cm, hub at Z=22).
+	Metal.AddCylinder(FTransform(FRotator(72.f, 0.f, 0.f), FVector(-832.f, 0.f, 32.f)), 0.0, 142.0, 5.0, 4.5, 10, true);
+	Chrome.AddCylinder(FTransform(FRotator(72.f, 0.f, 0.f), FVector(-836.f, 0.f, 24.f)), 0.0, 38.0, 3.6, 3.6, 10, true);
+	Rubber.AddDisc(FTransform(FVector(-844.f, 0.f, 22.f)), -7.5, 7.5, 22.0, 18);
+	Metal.AddDisc(FTransform(FVector(-844.f, 0.f, 22.f)), -8.2, 8.2, 10.0, 12);
+
+	for (FContactMeshSection& S : Kit.Sections) { S.bCollide = true; }   // (switched on only for weapons: KeepWeaponSolid)
+	Kit.Build(HeliHullMesh, true);
+	HeliHullMesh->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
+	HeliHullMesh->SetBoundsScale(1.8f);
+	if (UMaterialInterface* LampParent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Veh_Lamp.M_Veh_Lamp"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		for (int32 i = 0; i < Kit.Sections.Num(); ++i)
+		{
+			const FName N = Kit.Sections[i].MaterialName;
+			if (N == TEXT("LampRed") || N == TEXT("LampGreen") || N == TEXT("LampWhite"))
+			{
+				if (UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(LampParent, HeliHullMesh))
+				{
+					Mid->SetVectorParameterValue(TEXT("Tint"), N == TEXT("LampRed") ? FLinearColor(1.0f, 0.08f, 0.04f, 1.f)
+						: N == TEXT("LampGreen") ? FLinearColor(0.08f, 1.0f, 0.22f, 1.f) : FLinearColor(1.0f, 0.94f, 0.80f, 1.f));
+					Mid->SetScalarParameterValue(TEXT("EmissiveStrength"), N == TEXT("LampWhite") ? 8.0f : 5.5f);
+					HeliHullMesh->SetMaterial(i, Mid);
+				}
+			}
+		}
+	}
+
+	// 8. 4-blade swept-tip main rotor (R = 680 cm, hub at (45, 0, 382)).
+	{
+		FContactMeshKit RKit;
+		FContactMeshSection& RMet = RKit.Section(TEXT("Veh_BrushedMetal")); RMet.MaterialName = TEXT("Veh_BrushedMetal"); RMet.bCollide = false;
+		FContactMeshSection& RBlade = RKit.Section(TEXT("Veh_BlackHawk")); RBlade.MaterialName = TEXT("Veh_BlackHawk"); RBlade.bCollide = false;
+		FContactMeshSection& RTip = RKit.Section(TEXT("Veh_Chrome")); RTip.MaterialName = TEXT("Veh_Chrome"); RTip.bCollide = false;
+		RMet.AddCylinder(FTransform(FRotator(90.f, 0.f, 0.f), FVector::ZeroVector), -10.0, 14.0, 28.0, 24.0, 16, true);
+		for (int32 b = 0; b < 4; ++b)
+		{
+			const float Yaw = b * 90.f;
+			const FTransform BT(FRotator(0.f, Yaw, 0.f));
+			RMet.AddBox(BT * FTransform(FVector(46.f, 0.f, 0.f)), FVector(34.f, 10.f, 8.f)); // blade grip
+			RBlade.AddBox(BT * FTransform(FRotator(-1.5f, 0.f, 0.f), FVector(330.f, 0.f, -2.f)), FVector(265.f, 22.f, 2.8f)); // main airfoil
+			RBlade.AddBox(BT * FTransform(FRotator(-5.f, -18.f, 0.f), FVector(632.f, -14.f, -8.f)), FVector(52.f, 20.f, 2.4f)); // swept anhedral tip
+			RTip.AddBox(BT * FTransform(FRotator(-5.f, -18.f, 0.f), FVector(668.f, -25.f, -11.f)), FVector(12.f, 19.f, 2.6f)); // high-vis tip band
+		}
+		RKit.Build(HeliMainRotorMesh, false);
+		HeliMainRotorMesh->SetRelativeLocation(FVector(45.f, 0.f, 382.f));
+		HeliMainRotorMesh->SetBoundsScale(1.8f);
+	}
+
+	// 9. Canted 4-blade anti-torque tail rotor (R = 135 cm, hub at (-925, 42, 376), canted 18 deg).
+	{
+		FContactMeshKit TKit;
+		FContactMeshSection& TMet = TKit.Section(TEXT("Veh_BrushedMetal")); TMet.MaterialName = TEXT("Veh_BrushedMetal"); TMet.bCollide = false;
+		FContactMeshSection& TBlade = TKit.Section(TEXT("Veh_BlackHawk")); TBlade.MaterialName = TEXT("Veh_BlackHawk"); TBlade.bCollide = false;
+		TMet.AddDisc(FTransform::Identity, -6.0, 8.0, 12.0, 14);
+		for (int32 b = 0; b < 4; ++b)
+		{
+			const float Pitch = b * 90.f + (b % 2 == 0 ? 0.f : 28.f); // classic asymmetric X-scissors low-noise Black Hawk tail rotor
+			const FTransform TT(FRotator(Pitch, 0.f, 0.f));
+			TBlade.AddBox(TT * FTransform(FVector(72.f, 0.f, 0.f)), FVector(64.f, 1.8f, 9.5f));
+		}
+		TKit.Build(HeliTailRotorMesh, false);
+		HeliTailRotorMesh->SetRelativeLocationAndRotation(FVector(-925.f, 42.f, 376.f), FRotator(0.f, 0.f, 18.f));
+		HeliTailRotorMesh->SetBoundsScale(1.8f);
+	}
 }
 
 // The view is always the person's own eyes inside the vehicle: there is no outside / chase camera.
@@ -457,6 +1064,10 @@ void AContactVehicle::UpdateVisuals(float Dt)
 			Model.SetPivotRotation(TEXT("steer_FL"), FRotator(0.f, SteerAngleDeg, 0.f));
 			Model.SetPivotRotation(TEXT("steer_FR"), FRotator(0.f, SteerAngleDeg, 0.f));
 			Model.SetPivotRotation(TEXT("steering_wheel"), FRotator(0.f, 0.f, SteerAngleDeg * 8.f));
+			if (InteriorWheelMesh && !Model.Pivot(TEXT("steering_wheel")))
+			{
+				InteriorWheelMesh->SetRelativeRotation(FRotator(-26.f, 0.f, SteerAngleDeg * 8.f));
+			}
 		}
 		else if (Spec->Kind == EKind::Tracked)
 		{
@@ -468,8 +1079,16 @@ void AContactVehicle::UpdateVisuals(float Dt)
 		else if (Spec->Kind == EKind::Helicopter)
 		{
 			RotorAngleDeg = FMath::Fmod(RotorAngleDeg + RotorSpeed * 2200.f * Dt, 360.f);   // ~370 rpm when fully spun up
-			Model.SetPivotRotation(TEXT("main_rotor"), FRotator(0.f, RotorAngleDeg, 0.f));
-			Model.SetPivotRotation(TEXT("tail_rotor"), FRotator(RotorAngleDeg * 4.5f, 0.f, 0.f));
+			if (bCustomHeliMesh)
+			{
+				if (HeliMainRotorMesh) { HeliMainRotorMesh->SetRelativeRotation(FRotator(0.f, RotorAngleDeg, 0.f)); }
+				if (HeliTailRotorMesh) { HeliTailRotorMesh->SetRelativeRotation(FRotator(RotorAngleDeg * 4.5f, 0.f, 18.f)); }
+			}
+			else
+			{
+				Model.SetPivotRotation(TEXT("main_rotor"), FRotator(0.f, RotorAngleDeg, 0.f));
+				Model.SetPivotRotation(TEXT("tail_rotor"), FRotator(RotorAngleDeg * 4.5f, 0.f, 0.f));
+			}
 		}
 		else if (Spec->Kind == EKind::Aircraft)
 		{
@@ -582,9 +1201,45 @@ void AContactVehicle::UpdateCameras(float Dt)
 	}
 }
 
+void AContactVehicle::KeepWeaponSolid()
+{
+	if (!bWeaponSolidFound)
+	{
+		bWeaponSolidFound = true;
+		if (bCustomHeliMesh) { WeaponSolid.Add(HeliHullMesh); }
+		else
+		{
+			for (UStaticMeshComponent* M : Model.Meshes)
+			{
+				bool bTurning = false;   // blades and propellers are not something to lean a rifle on
+				for (const TCHAR* Name : { TEXT("main_rotor"), TEXT("tail_rotor"), TEXT("propeller") })
+				{
+					const USceneComponent* P = Model.Pivot(Name);
+					bTurning |= P && M && (M == P || M->IsAttachedTo(P));
+				}
+				if (M && !bTurning) { WeaponSolid.Add(M); }
+			}
+		}
+		if (BodyMesh && BodyMesh->GetNumSections() > 0) { WeaponSolid.Add(BodyMesh); }
+		for (const TWeakObjectPtr<UPrimitiveComponent>& P : WeaponSolid)
+		{
+			P->BodyInstance.bAutoWeld = false;   // no part of the rigid body: it weighs nothing and touches nothing
+			P->SetCollisionObjectType(WeaponSolidChannel);
+			P->SetCollisionResponseToAllChannels(ECR_Ignore);
+			P->SetGenerateOverlapEvents(false);
+		}
+	}
+	if (WeaponSolidLeft <= 0.f) { for (const TWeakObjectPtr<UPrimitiveComponent>& P : WeaponSolid) { if (P.IsValid()) { P->SetCollisionEnabled(ECollisionEnabled::QueryOnly); } } }
+	WeaponSolidLeft = 1.f;
+}
+
 void AContactVehicle::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (WeaponSolidLeft > 0.f && (WeaponSolidLeft -= DeltaSeconds) <= 0.f)
+	{
+		for (const TWeakObjectPtr<UPrimitiveComponent>& P : WeaponSolid) { if (P.IsValid()) { P->SetCollisionEnabled(ECollisionEnabled::NoCollision); } }
+	}
 	if (bAwaitingGround)
 	{
 		if (!AContactTerrainStreamer::AnyTerrainWithoutCollisionAt(GetWorld(), GetActorLocation()))
@@ -595,10 +1250,79 @@ void AContactVehicle::Tick(float DeltaSeconds)
 		}
 		else { return; }
 	}
+	if (HasAuthority())
+	{
+		// Fuel burns while the vehicle is driven. With an empty tank the engine gives no power.
+		const bool bDriven = Seats[0] != nullptr;
+		if (bDriven && Fuel > 0.f)
+		{
+			const float Speed = GetSpeedMS();
+			const float Load = 0.15f + FMath::Clamp(Speed / 20.f, 0.f, 1.5f) + FMath::Abs(Input.Throttle) * 0.35f;
+			const bool bAir = Spec && (Spec->Kind == ContactVehicles::EKind::Helicopter || Spec->Kind == ContactVehicles::EKind::Aircraft);
+			Fuel = FMath::Max(0.f, Fuel - DeltaSeconds * Load * (bAir ? 0.07f : 0.05f));
+		}
+		if (Fuel <= 0.f)
+		{
+			Input.Throttle = 0.f;
+			Input.Lift = 0.f;
+			if (Spec && Spec->Kind == ContactVehicles::EKind::Helicopter) { Collective = 0.f; bEngineRequested = false; }
+		}
+	}
 	if (HasAuthority() || IsLocallyControlled())
 	{
 		// The server owns the physics; a client only sends input.
-		if (HasAuthority() && DeltaSeconds > 0.f) { StepPhysics(FMath::Min(DeltaSeconds, 0.05f)); }
+		if (HasAuthority() && DeltaSeconds > 0.f)
+		{
+			const float StepDt = FMath::Min(DeltaSeconds, 0.05f);
+			StepPhysics(StepDt);
+			// 4-corner water buoyancy & hydrodynamic drag for vehicles driving into rivers.
+			if (Chassis && Chassis->IsSimulatingPhysics())
+			{
+				const FTransform T = GetActorTransform();
+				const FVector Corners[4] =
+				{
+					FVector(Geo.BoxHalf.X * 0.72f, -Geo.BoxHalf.Y * 0.72f, -Geo.BoxHalf.Z),
+					FVector(Geo.BoxHalf.X * 0.72f,  Geo.BoxHalf.Y * 0.72f, -Geo.BoxHalf.Z),
+					FVector(-Geo.BoxHalf.X * 0.72f, -Geo.BoxHalf.Y * 0.72f, -Geo.BoxHalf.Z),
+					FVector(-Geo.BoxHalf.X * 0.72f,  Geo.BoxHalf.Y * 0.72f, -Geo.BoxHalf.Z),
+				};
+				float MaxDepth = 0.f;
+				int32 SubCount = 0;
+				const float FullSubCm = FMath::Max(static_cast<float>(Geo.BoxHalf.Z) * 2.2f, 120.f);
+				for (const FVector& C : Corners)
+				{
+					const FVector WPos = T.TransformPosition(C);
+					const float D = ContactTerrain::GetWaterDepthAt(GetWorld(), WPos);
+					if (D <= 1.f) { continue; }
+					++SubCount;
+					MaxDepth = FMath::Max(MaxDepth, D);
+					const float Frac = FMath::Clamp(D / FullSubCm, 0.f, 1.25f);
+					// Buoyancy force in UE units (kg * cm / s^2): slightly buoyant hull floats high enough to bob/wade.
+					const float BuoyN = (MassKg * 980.f * 0.34f) * Frac;
+					Chassis->AddForceAtLocation(FVector(0.f, 0.f, BuoyN), WPos);
+				}
+				if (SubCount > 0)
+				{
+					const float SubFrac = FMath::Clamp((MaxDepth / FullSubCm) * (SubCount * 0.25f), 0.f, 1.f);
+					const FVector LinV = Chassis->GetPhysicsLinearVelocity();
+					const FVector AngV = Chassis->GetPhysicsAngularVelocityInRadians();
+					if (!bWasInWater && LinV.Size() > 220.f && GetNetMode() != NM_DedicatedServer)
+					{
+						if (UContactAudioSubsystem* Audio = UContactAudioSubsystem::Get(GetWorld()))
+						{
+							Audio->PlayAt(ContactAudio::ESound::DebrisCrash, GetActorLocation(), FMath::Clamp(LinV.Size() / 650.f, 0.6f, 1.4f), EContactSurface::ShallowWater, true);
+						}
+					}
+					bWasInWater = true;
+					Chassis->SetPhysicsLinearVelocity(LinV * FMath::Exp(-1.85f * SubFrac * StepDt));
+					Chassis->SetPhysicsAngularVelocityInRadians(AngV * FMath::Exp(-2.6f * SubFrac * StepDt));
+				}
+				else
+				{
+					bWasInWater = false;
+				}
+			}
+		}
 	}
 	if (GetNetMode() != NM_DedicatedServer)
 	{
@@ -610,7 +1334,7 @@ void AContactVehicle::Tick(float DeltaSeconds)
 		const bool bSounding = bHeli ? RotorSpeed > 0.03f : Seats[0] != nullptr;   // a helicopter keeps sounding while its rotor runs down with nobody in it
 		if (bSounding && !EngineSound)
 		{
-			if (UContactAudioSubsystem* A = UContactAudioSubsystem::Get(GetWorld())) { EngineSound = A->StartEngine(this, bHeli ? 4 : 6); }
+			if (UContactAudioSubsystem* A = UContactAudioSubsystem::Get(GetWorld())) { EngineSound = A->StartEngine(this, bHeli ? 4 : 6, bHeli); }
 		}
 		if (EngineSound)
 		{

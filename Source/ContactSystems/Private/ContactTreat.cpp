@@ -4,6 +4,8 @@
 #include "ContactCarry.h"
 #include "ContactLog.h"
 #include "ContactRoles.h"
+#include "ContactLogistics.h"
+#include "ContactBuild.h"
 #include "EngineUtils.h"
 #include "Net/UnrealNetwork.h"
 #include "Components/CapsuleComponent.h"
@@ -142,6 +144,10 @@ bool UContactTreatComponent::TryBegin(AContactSoldier* Patient, FString* OutWhy)
 	if (Patient->Medical->GetModel().IsDead()) { return Refuse(TEXT("they are dead")); }
 	if (Patient != S && FVector::Dist2D(Patient->GetActorLocation(), S->GetActorLocation()) > ContactTreat::ReachCm + 60.f) { return Refuse(TEXT("out of reach")); }
 	if (!NextStep(Patient)) { return Refuse(TEXT("nothing to treat")); }
+	if (S->Build && S->Build->MedicalSupplies <= 0 && !ContactLogistics::HasMedicalAvailable(S))
+	{
+		return Refuse(TEXT("no medical supplies; take some from a supply vehicle or a supply store"));
+	}
 	UE_LOG(LogContact, Display, TEXT("TREAT: %s begins %s on %s (%.1f s)"), *GetNameSafe(S), *ContactTreat::Describe(GetKind(), GetRegion()), *GetNameSafe(Patient), StepSeconds);
 	return true;
 }
@@ -163,7 +169,7 @@ void UContactTreatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	AContactSoldier* S = GetSoldier();
 	AContactSoldier* P = Cast<AContactSoldier>(RepPatient);
 	if (!S || !IsValid(P) || !P->Medical) { Cancel(TEXT("patient gone")); return; }
-	if (S->IsIncapacitated() || S->IsHidden() || S->GetVehicle()) { Cancel(TEXT("cannot go on")); return; }
+	if (S->IsIncapacitated() || S->IsStaggering() || S->IsHidden() || S->GetVehicle()) { Cancel(TEXT("cannot go on")); return; }
 	if (S->Carry && S->Carry->IsCarrying()) { Cancel(TEXT("hands full")); return; }
 	if (P->IsHidden() && P != S) { Cancel(TEXT("patient taken away")); return; }
 	if (P->Medical->GetModel().IsDead()) { Cancel(TEXT("the patient died")); return; }
@@ -174,6 +180,7 @@ void UContactTreatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	RepProgressQ = static_cast<uint8>(FMath::Clamp(Progress / StepSeconds, 0.f, 1.f) * 255.f);
 	if (Progress < StepSeconds) { return; }
 
+	if (!ContactLogistics::ConsumeMedical(S)) { Cancel(TEXT("no medical supplies left")); return; }
 	const bool bDone = ContactTreat::Apply(P->Medical->GetModel(), GetKind(), GetRegion());
 	UE_LOG(LogContact, Display, TEXT("TREAT: %s finished %s on %s%s"), *GetNameSafe(S), *ContactTreat::Describe(GetKind(), GetRegion()), *GetNameSafe(P), bDone ? TEXT("") : TEXT(" (no effect)"));
 	if (!bDone || !NextStep(P)) { Cancel(TEXT("done")); }

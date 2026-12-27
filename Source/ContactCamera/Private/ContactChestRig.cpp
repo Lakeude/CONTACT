@@ -266,7 +266,10 @@ void FContactChestRig::Update(float InDt, const FContactBodyMotion& M, FContactC
 
 	// When the spine tips back (looking up), push the lens farther out so it clears the chin/helmet instead of sitting inside them.
 	const float LookUp = FMath::Clamp((M.TorsoFlex - 5.f) / 45.f, 0.f, 1.f);
-	const FVector Mount = Settings.MountOffsetCm + FVector(12.f * LookUp, 0.f, 8.f * LookUp);
+	FVector Mount = Settings.MountOffsetCm + FVector(12.f * LookUp, 0.f, 8.f * LookUp);
+	// Aiming brings the lens back toward the chest. The rifle stays on the lens axis, so the stock
+	// comes in toward the shoulder and the elbows can bend instead of locking straight.
+	Mount.X = FMath::Lerp(Mount.X, FMath::Max(8.f, Mount.X - 16.f), Brace);
 	const FVector MountWorld = TorsoQuat.RotateVector(Mount);
 
 	const FVector GaitLocal(FilterX.X + ShakeX.X + BreathX + VibX, FilterY.X + ShakeY.X + VibY, 0.f);
@@ -274,7 +277,7 @@ void FContactChestRig::Update(float InDt, const FContactBodyMotion& M, FContactC
 	const float DynZ = FilterZ.X + ImpactZ.X + BreathZ + VibZ;
 	const FVector Dynamic = GaitWorld + FVector(0.f, 0.f, DynZ);
 
-	const FVector LocalPos = Pivot + SpineVec + MountWorld + Dynamic;
+	const FVector LocalPos = Pivot + M.StaggerOffset + M.StaggerTilt.RotateVector(SpineVec + MountWorld) + Dynamic;
 	Out.Location = M.FeetLocation + LocalPos;
 
 	// ---- Orientation: chest orientation, mount tilt, then the (stabilized) gait rotation in the camera frame ----
@@ -284,7 +287,7 @@ void FContactChestRig::Update(float InDt, const FContactBodyMotion& M, FContactC
 		StabGait.Y,
 		StabGait.Z);
 	const FQuat GaitQuat = FQuat(FRotator(GaitRot.X, GaitRot.Y, GaitRot.Z));
-	Out.Rotation = (TorsoQuat * MountQuat * GaitQuat).GetNormalized();
+	Out.Rotation = (M.StaggerTilt * TorsoQuat * MountQuat * GaitQuat).GetNormalized();
 
 	Out.HeightAboveFeet = LocalPos.Z;
 	Out.SpinePitchDeg = SpinePitchDeg;

@@ -15,7 +15,8 @@ namespace ContactWeaponAnim
 	enum class EClip : uint8 { None, Reload, Inspect };
 
 	/** The rifle held at the hip (the pose every clip starts from and returns to), view frame, cm. */
-	inline FVector HipOffset() { return FVector(22.f, 11.f, -19.f); }
+	/** Low-ready in the chest-cam frame: far enough forward that the rifle and both hands sit in front of the lens, and low enough to read as a hip carry. */
+	inline FVector HipOffset() { return FVector(29.5f, 3.5f, -22.f); }
 
 	struct CONTACTSYSTEMS_API FPose
 	{

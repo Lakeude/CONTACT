@@ -9,6 +9,7 @@
 
 class SWidget;
 class ACameraActor;
+class AContactVehicle;   // at global scope: declaring it inside namespace ContactUI below would make a second, unrelated type
 
 namespace ContactUI
 {
@@ -38,22 +39,21 @@ public:
 
 	void ShowMain();
 	void ShowSettings();
-	enum class EMenuPage : uint8 { Deploy, Join, Replays, Settings };
+	enum class EMenuPage : uint8 { Play, Join, Replays, Settings };
 	void ShowPage(EMenuPage NewPage);
 	void Travel(const FString& MapOptions);
 	void JoinAddress(const FString& Address);
-	/** Opens a map path with the chosen country (and as a listen server when "Host" is ticked). */
-	void PlayMap(const FString& MapPath);
-	bool bHostNext = false;
-	EMenuPage Page = EMenuPage::Deploy;
-	/** The map selected on the Deploy page, and the role whose kit is being looked at (a ContactRoles::EContactRole value). */
-	FName SelectedMap;
-	uint8 ViewedRole = 0;
+	/** Opens a map path with the chosen country (and as a listen server when "Host" is ticked). MapVote asks players to pick the map in-match. */
+	void PlayMap(const FString& MapPath, bool bMapVote = false);
+	/** Host: enter a match lobby (map vote then deploy). */
+	void HostMatch();
+	bool bHostNext = true;
+	EMenuPage Page = EMenuPage::Play;
 
 private:
 	void Clear();
 	void BuildShell();
-	TSharedRef<SWidget> MakeDeployPage();
+	TSharedRef<SWidget> MakePlayPage();
 	TSharedRef<SWidget> MakeJoinPage();
 	TSharedRef<SWidget> MakeReplaysPage();
 	TSharedPtr<SWidget> Root;
@@ -73,15 +73,20 @@ namespace ContactUI
 	/** Minimal in-game readout: ammunition, stance, and a red-dot reticle while sighted. Call from a local controller. */
 	CONTACT_API void ShowHud(APlayerController* PC);
 	/** F near a vehicle: Get in / Take Build / Take Ammo. Nothing changes on Discord-style; this is an in-game slate menu. */
-	CONTACT_API void OpenVehicleMenu(APlayerController* PC, class AContactVehicle* Vehicle);
+	CONTACT_API void OpenVehicleMenu(APlayerController* PC, AContactVehicle* Vehicle);
 	CONTACT_API void CloseVehicleMenu(APlayerController* PC);
 	CONTACT_API bool IsVehicleMenuOpen();
 	CONTACT_API void HideHud();
 
-	/** The role / loadout / squad screen (L). Esc closes it. */
+	/** The role / loadout / squad screen (L). Esc closes it. Opens automatically once a match is ready. */
 	CONTACT_API void ToggleDeploy(APlayerController* PC);
 	CONTACT_API bool IsDeployOpen();
 	CONTACT_API void CloseDeploy(APlayerController* PC);
+
+	/** Pre-match map ballot. Opens automatically when the server starts a vote. */
+	CONTACT_API void ShowMapVote(APlayerController* PC);
+	CONTACT_API bool IsMapVoteOpen();
+	CONTACT_API void CloseMapVote(APlayerController* PC);
 
 	/** Tactical map (M): click to place a mark teammates on your side can see. Esc closes it. */
 	CONTACT_API void ToggleMap(APlayerController* PC);
@@ -92,7 +97,7 @@ namespace ContactUI
 enum class EContactRole : uint8;
 namespace ContactUI
 {
-	/** The list of role cards (shared by the in-match screen and the main menu's Deploy page). */
+	/** The list of role cards (in-match deploy screen). */
 	TSharedRef<SWidget> MakeRoleList(TFunction<EContactRole()> Current, TFunction<bool(EContactRole, FString*)> Allowed, TFunction<void(EContactRole)> OnPick, TFunction<EContactRole()> Viewed);
 	/** What a role carries: weapons, gear, mass, protection. */
 	TSharedRef<SWidget> MakeKitDetail(EContactRole Role);

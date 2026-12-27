@@ -65,9 +65,23 @@ public:
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UBoxComponent> Chassis;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> BodyMesh;   // procedural fall-back, used only when the imported truck is absent
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> InteriorMesh;   // procedural cabin interior (dash, seats, console, pillars, headliner)
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> InteriorWheelMesh;   // procedural steering wheel when the imported model lacks one
+	UPROPERTY(VisibleAnywhere) TObjectPtr<class UPointLightComponent> CabinLight;        // soft subtle cabin dash bounce fill light
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> HeliHullMesh;        // custom tactical Black Hawk-style fuselage for utility-helicopter
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> HeliMainRotorMesh;   // 4-blade swept-tip main rotor
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> HeliTailRotorMesh;   // canted 4-blade anti-torque tail rotor
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> ModelRoot;           // origin of the imported model, on the ground under the chassis
 	bool UsesImportedModel() const { return Model.Meshes.Num() > 0; }
 	const FContactModelInstance& GetModel() const { return Model; }
+
+	// ---- weapons held up against the hull ----
+	// The chassis is one box, which is all that driving and walking need. A barrel pushed at a window or a wing needs the shape that is drawn, so while
+	// somebody with a weapon stands close the visible meshes can be hit too, on a channel that nothing else looks at.
+	static constexpr ECollisionChannel WeaponSolidChannel = ECC_GameTraceChannel1;
+	/** Keeps the visible hull solid to weapons for the next second. */
+	void KeepWeaponSolid();
+	bool IsWeaponSolid() const { return WeaponSolidLeft > 0.f && WeaponSolid.Num() > 0; }
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> WheelMesh[4];
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> DriverCamera;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UContactRecordingComponent> Recording;
@@ -171,6 +185,19 @@ public:
 	// ---- cargo: BUILD points and AMMO for a field base (taken out with the F menu) ----
 	UPROPERTY(Replicated) int32 BuildCargo = 0;
 	UPROPERTY(Replicated) int32 AmmoCargo = 0;
+	/** Logistics cargo loaded at a main base: fuel (litres), medical supplies and repair parts. BuildCargo is the repair-parts / construction stock. */
+	UPROPERTY(Replicated) int32 FuelCargo = 0;
+	UPROPERTY(Replicated) int32 MedicalCargo = 0;
+	/** Fuel in the vehicle's own tank, 0..100. Driving and flying burn it; an empty tank stops the engine. */
+	UPROPERTY(Replicated) float Fuel = 100.f;
+	float GetFuel() const { return Fuel; }
+	/** Authority. Restores up to Amount of the hull and rotor condition (0..1). */
+	void RepairAirframe(float Amount)
+	{
+		if (!HasAuthority()) { return; }
+		AirframeHealth = FMath::Min(1.f, AirframeHealth + Amount);
+		RotorHealth = FMath::Min(1.f, RotorHealth + Amount);
+	}
 	int32 GetBuildCargo() const { return BuildCargo; }
 	int32 GetAmmoCargo() const { return AmmoCargo; }
 	/** Authority. Moves up to Amount build points out of the vehicle. Returns false when empty. */
@@ -248,7 +275,14 @@ private:
 	void UpdateCameras(float Dt);
 	/** Authority, once a tick: watches for crashes, and for crew who can no longer sit up (dead, out cold). */
 	void StepCrew(float Dt);
+	TArray<TWeakObjectPtr<UPrimitiveComponent>> WeaponSolid;
+	bool bWeaponSolidFound = false;
+	float WeaponSolidLeft = 0.f;
 	bool bAwaitingGround = false;          // spawned where the terrain has no collision yet: held still until it has
+	bool bWasInWater = false;
+	bool bCustomHeliMesh = false;
+	void BuildInterior();
+	void BuildBlackHawkMesh();
 	TArray<FVector> VelHistory;            // the chassis velocity at each of the last few ticks, newest last
 	float CrashCooldown = 0.f;
 	float UpsideDownSeconds = 0.f;

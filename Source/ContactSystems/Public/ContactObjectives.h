@@ -21,8 +21,9 @@ namespace ContactObjectives
 	inline constexpr float PointRadiusCm = 2500.f;
 	/** Every this many seconds each point a side holds gives it one ticket; the first side to TicketsToWin wins the round. */
 	inline constexpr float TicketIntervalSeconds = 5.f;
-	inline constexpr int32 TicketsToWin = 100;
-	inline constexpr int32 CaptureBonusTickets = 5;
+	/** Long round: first side to this many tickets wins (hours of play when points are contested). */
+	inline constexpr int32 TicketsToWin = 40000;
+	inline constexpr int32 CaptureBonusTickets = 250;
 	/** Dead players are started again only at the next wave (see NextWaveTime) once a round with points is on. */
 	inline constexpr float WaveSeconds = 20.f;
 

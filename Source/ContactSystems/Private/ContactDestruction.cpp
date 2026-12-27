@@ -1,6 +1,8 @@
 // CONTACT - ContactSystems: destruction.
 
 #include "ContactDestruction.h"
+#include "ContactProcBuilding.h"
+#include "ContactInteractiveDoor.h"
 #include "ContactAudio.h"
 #include "ContactMedical.h"
 #include "ContactCharacter.h"
@@ -121,6 +123,14 @@ void AContactDestructible::BeginPlay()
 	Super::BeginPlay();
 	if (HasAuthority()) { InitialiseCells(); }
 	if (AliveBits.Num() > 0) { RebuildMesh(); }
+	if (AContactProcBuilding* Bldg = Cast<AContactProcBuilding>(GetOwner())) { Bldg->RefreshInteriorLiner(); }
+	else if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<AContactProcBuilding> It(World); It; ++It)
+		{
+			if (It->OwnsWallPanel(this)) { SetOwner(*It); It->RefreshInteriorLiner(); break; }
+		}
+	}
 }
 
 void AContactDestructible::InitialiseCells()
@@ -132,7 +142,18 @@ void AContactDestructible::InitialiseCells()
 	bInitialised = true;
 }
 
-void AContactDestructible::OnRep_Alive() { RebuildMesh(); }
+void AContactDestructible::OnRep_Alive()
+{
+	RebuildMesh();
+	if (AContactProcBuilding* Bldg = Cast<AContactProcBuilding>(GetOwner())) { Bldg->RefreshInteriorLiner(); }
+	else if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<AContactProcBuilding> It(World); It; ++It)
+		{
+			if (It->OwnsWallPanel(this)) { SetOwner(*It); It->RefreshInteriorLiner(); break; }
+		}
+	}
+}
 
 bool AContactDestructible::IsCellAlive(int32 Index) const { return Index >= 0 && Index < GetCellCount() && GetBit(AliveBits, Index); }
 bool AContactDestructible::IsCellAlive(int32 X, int32 Y, int32 Z) const
@@ -159,25 +180,59 @@ void AContactDestructible::RebuildMesh()
 	TArray<FVector> V; TArray<int32> Tri; TArray<FVector> Nr; TArray<FVector2D> UV; TArray<FLinearColor> Col;
 	const FVector Origin(-Grid.X * CellCm.X * 0.5, -Grid.Y * CellCm.Y * 0.5, 0.0);
 
+	// Deterministic shared-corner jitter so interior blast-hole edges look like jagged crumbled masonry instead of crisp voxels.
+	auto CornerJitter = [&](int32 CX, int32 CY, int32 CZ) -> FVector
+	{
+		// Keep outer perimeter boundaries perfectly flush so intact walls meet frames, floor, and roof seamlessly.
+		if (CX <= 0 || CX >= Grid.X || CZ <= 0 || CZ >= Grid.Z) { return FVector::ZeroVector; }
+		int32 AliveNear = 0, TotalNear = 0;
+		for (int32 dz = -1; dz <= 0; ++dz)
+		for (int32 dx = -1; dx <= 0; ++dx)
+		{
+			const int32 nx = CX + dx, nz = CZ + dz;
+			if (nx >= 0 && nx < Grid.X && nz >= 0 && nz < Grid.Z)
+			{
+				++TotalNear;
+				if (IsCellAlive(nx, 0, nz)) { ++AliveNear; }
+			}
+		}
+		if (AliveNear == TotalNear || AliveNear == 0) { return FVector::ZeroVector; }
+		auto H = [](int32 A, int32 B, int32 C, int32 S) -> float
+		{
+			uint32 U = static_cast<uint32>(A * 374761393 + B * 668265263 + C * 2246822519 + S * 3266489917);
+			U = (U ^ (U >> 13)) * 1274126177u;
+			return ((U ^ (U >> 16)) & 0xFFFFu) / 32767.5f - 1.f;
+		};
+		return FVector(H(CX, CY, CZ, 1) * CellCm.X * 0.24f, H(CX, CY, CZ, 2) * CellCm.Y * 0.16f, H(CX, CY, CZ, 3) * CellCm.Z * 0.26f);
+	};
+
 	for (int32 Z = 0; Z < Grid.Z; ++Z)
 	for (int32 Y = 0; Y < Grid.Y; ++Y)
 	for (int32 X = 0; X < Grid.X; ++X)
 	{
 		if (!IsCellAlive(X, Y, Z)) { continue; }
 		const int32 Idx[3] = { X, Y, Z };
-		const FVector Min = Origin + FVector(X * CellCm.X, Y * CellCm.Y, Z * CellCm.Z);
 		for (int32 Axis = 0; Axis < 3; ++Axis)
 		for (int32 Sign = -1; Sign <= 1; Sign += 2)
 		{
 			int32 N[3] = { Idx[0], Idx[1], Idx[2] };
 			N[Axis] += Sign;
 			if (IsCellAlive(N[0], N[1], N[2])) { continue; }   // hidden face
+			const bool bFracturedEdge = (N[0] >= 0 && N[0] < Grid.X && N[1] >= 0 && N[1] < Grid.Y && N[2] >= 0 && N[2] < Grid.Z);
 			const int32 U = (Axis + 1) % 3, W = (Axis + 2) % 3;
-			FVector Base = Min;
-			if (Sign > 0) { Base[Axis] += CellCm[Axis]; }
-			FVector Du(0, 0, 0), Dw(0, 0, 0); Du[U] = CellCm[U]; Dw[W] = CellCm[W];
-			FVector Normal(0, 0, 0); Normal[Axis] = static_cast<double>(Sign);
-			const FVector P00 = Base, P10 = Base + Du, P11 = Base + Du + Dw, P01 = Base + Dw;
+			int32 C0[3] = { Idx[0], Idx[1], Idx[2] };
+			if (Sign > 0) { C0[Axis] += 1; }
+			auto Corner = [&](int32 du, int32 dw) -> FVector
+			{
+				int32 C[3] = { C0[0], C0[1], C0[2] };
+				C[U] += du; C[W] += dw;
+				return Origin + FVector(C[0] * CellCm.X, C[1] * CellCm.Y, C[2] * CellCm.Z) + CornerJitter(C[0], C[1], C[2]);
+			};
+			const FVector P00 = Corner(0, 0), P10 = Corner(1, 0), P11 = Corner(1, 1), P01 = Corner(0, 1);
+			const FVector EdgeA = P10 - P00, EdgeB = P01 - P00;
+			FVector Normal = (Sign < 0 ? FVector::CrossProduct(EdgeA, EdgeB) : FVector::CrossProduct(EdgeB, EdgeA)).GetSafeNormal();
+			if (Normal.IsNearlyZero()) { Normal = FVector::ZeroVector; Normal[Axis] = static_cast<double>(Sign); }
+			const FLinearColor Tint = bFracturedEdge ? FLinearColor(0.54f, 0.48f, 0.44f, 1.f) : FLinearColor::White;
 			const int32 B = V.Num();
 			if (Sign < 0) { V.Add(P00); V.Add(P10); V.Add(P11); V.Add(P01); }
 			else          { V.Add(P00); V.Add(P01); V.Add(P11); V.Add(P10); }
@@ -186,7 +241,7 @@ void AContactDestructible::RebuildMesh()
 				Nr.Add(Normal);
 				const FVector& P = V[B + k];
 				UV.Add(FVector2D(P[U] / 100.0, P[W] / 100.0));
-				Col.Add(FLinearColor::White);
+				Col.Add(Tint);
 			}
 			Tri.Add(B); Tri.Add(B + 1); Tri.Add(B + 2);
 			Tri.Add(B); Tri.Add(B + 2); Tri.Add(B + 3);
@@ -207,17 +262,36 @@ void AContactDestructible::RebuildMesh()
 
 int32 AContactDestructible::FindCell(const FVector& WorldPoint, const FVector& Direction) const
 {
-	const FVector Local = GetActorTransform().InverseTransformPosition(WorldPoint + Direction.GetSafeNormal() * CellCm.GetMin() * 0.25);
-	const int32 X = FMath::FloorToInt((Local.X + Grid.X * CellCm.X * 0.5) / CellCm.X);
-	const int32 Y = FMath::FloorToInt((Local.Y + Grid.Y * CellCm.Y * 0.5) / CellCm.Y);
-	const int32 Z = FMath::FloorToInt(Local.Z / CellCm.Z);
-	int32 Best = INDEX_NONE; double BestD = 1e30;
-	for (int32 dz = -1; dz <= 1; ++dz) for (int32 dy = -1; dy <= 1; ++dy) for (int32 dx = -1; dx <= 1; ++dx)
+	auto SearchNear = [this, &WorldPoint](const FVector& Sample) -> int32
 	{
-		const int32 cx = X + dx, cy = Y + dy, cz = Z + dz;
-		if (!IsCellAlive(cx, cy, cz)) { continue; }
-		const double D = FVector::DistSquared(CellCenterWorld(cx, cy, cz), WorldPoint);
-		if (D < BestD) { BestD = D; Best = CellIndex(cx, cy, cz); }
+		const FVector Local = GetActorTransform().InverseTransformPosition(Sample);
+		const int32 X = FMath::FloorToInt((Local.X + Grid.X * CellCm.X * 0.5) / CellCm.X);
+		const int32 Y = FMath::FloorToInt((Local.Y + Grid.Y * CellCm.Y * 0.5) / CellCm.Y);
+		const int32 Z = FMath::FloorToInt(Local.Z / CellCm.Z);
+		int32 Best = INDEX_NONE; double BestD = 1e30;
+		for (int32 dz = -2; dz <= 2; ++dz) for (int32 dy = -2; dy <= 2; ++dy) for (int32 dx = -2; dx <= 2; ++dx)
+		{
+			const int32 cx = X + dx, cy = Y + dy, cz = Z + dz;
+			if (!IsCellAlive(cx, cy, cz)) { continue; }
+			const double D = FVector::DistSquared(CellCenterWorld(cx, cy, cz), WorldPoint);
+			if (D < BestD) { BestD = D; Best = CellIndex(cx, cy, cz); }
+		}
+		return Best;
+	};
+	const FVector Dir = Direction.GetSafeNormal();
+	const float Nudge = FMath::Max(2.f, CellCm.GetMin() * 0.35f);
+	int32 Best = SearchNear(WorldPoint + Dir * Nudge);
+	if (Best == INDEX_NONE) { Best = SearchNear(WorldPoint - Dir * Nudge); }
+	if (Best == INDEX_NONE) { Best = SearchNear(WorldPoint); }
+	if (Best == INDEX_NONE)
+	{
+		double BestD = FMath::Square(90.0);
+		for (int32 Z = 0; Z < Grid.Z; ++Z) for (int32 Y = 0; Y < Grid.Y; ++Y) for (int32 X = 0; X < Grid.X; ++X)
+		{
+			if (!IsCellAlive(X, Y, Z)) { continue; }
+			const double D = FVector::DistSquared(CellCenterWorld(X, Y, Z), WorldPoint);
+			if (D < BestD) { BestD = D; Best = CellIndex(X, Y, Z); }
+		}
 	}
 	return Best;
 }
@@ -300,6 +374,44 @@ int32 AContactDestructible::ApplyImpact(const FVector& WorldPoint, const FVector
 		CollapseUnsupported(Direction.GetSafeNormal() * 100.0, Destroyed);
 		RebuildMesh();
 		ForceNetUpdate();
+		AContactProcBuilding* Bldg = Cast<AContactProcBuilding>(GetOwner());
+		if (!Bldg)
+		{
+			for (TActorIterator<AContactProcBuilding> It(GetWorld()); It; ++It) { if (It->OwnsWallPanel(this)) { Bldg = *It; break; } }
+		}
+		if (Bldg)
+		{
+			Bldg->MirrorWallDamage(this, WorldPoint, FMath::Max(CellCm.X, CellCm.Z) * 0.85f);
+			Bldg->NotifyWallDamaged(WorldPoint);
+		}
+	}
+	return Destroyed;
+}
+
+int32 AContactDestructible::BreakCellsNear(const FVector& WorldPoint, float RadiusCm)
+{
+	if (!HasAuthority() || !bInitialised || RadiusCm <= 1.f) { return 0; }
+	TArray<int32> Dead;
+	for (int32 Z = 0; Z < Grid.Z; ++Z) for (int32 Y = 0; Y < Grid.Y; ++Y) for (int32 X = 0; X < Grid.X; ++X)
+	{
+		if (!IsCellAlive(X, Y, Z)) { continue; }
+		if (FVector::Dist(CellCenterWorld(X, Y, Z), WorldPoint) <= RadiusCm) { Dead.Add(CellIndex(X, Y, Z)); }
+	}
+	int32 Destroyed = 0;
+	if (Dead.Num() > 0)
+	{
+		KillCells(Dead, FVector::UpVector * 80.f, Destroyed);
+		CollapseUnsupported(FVector::UpVector * 40.f, Destroyed);
+		RebuildMesh();
+		ForceNetUpdate();
+		if (AContactProcBuilding* Bldg = Cast<AContactProcBuilding>(GetOwner())) { Bldg->RefreshInteriorLiner(); }
+		else if (UWorld* World = GetWorld())
+		{
+			for (TActorIterator<AContactProcBuilding> It(World); It; ++It)
+			{
+				if (It->OwnsWallPanel(this)) { SetOwner(*It); It->RefreshInteriorLiner(); break; }
+			}
+		}
 	}
 	return Destroyed;
 }
@@ -327,7 +439,11 @@ int32 AContactDestructible::ApplyBlast(const FVector& WorldCenter, float RadiusC
 		const FVector Out = GetActorTransform().TransformVectorNoScale(FVector(0.f, 1.f, 0.f)).GetSafeNormal();
 		const FVector In = (WorldCenter - P).GetSafeNormal();
 		const float Facing = FMath::Clamp(FMath::Abs(FVector::DotProduct(Out, In)), 0.35f, 1.f);
-		Deposit *= Facing * FMath::Clamp(FaceCm2 / 1200.f, 0.65f, 1.45f);
+		// Organic per-cell strength/coupling jitter so blast breaches are ragged ovals instead of perfect circles.
+		uint32 CellHash = static_cast<uint32>(X * 73856093 ^ Y * 19349663 ^ Z * 83492791);
+		CellHash = (CellHash ^ (CellHash >> 13)) * 1274126177u;
+		const float Ragged = FMath::Lerp(0.68f, 1.38f, ((CellHash ^ (CellHash >> 16)) & 0xFFFFu) / 65535.f);
+		Deposit *= Facing * FMath::Clamp(FaceCm2 / 1200.f, 0.65f, 1.45f) * Ragged;
 		Strength[I] -= Deposit;
 		if (Strength[I] <= 0.f) { Dead.Add(I); MeanDir += (P - WorldCenter).GetSafeNormal(); }
 	}
@@ -338,7 +454,21 @@ int32 AContactDestructible::ApplyBlast(const FVector& WorldCenter, float RadiusC
 		KillCells(Dead, MeanDir.GetSafeNormal() * Throw, Destroyed);
 	}
 	CollapseUnsupported(FVector(0, 0, Throw * 0.2f), Destroyed);
-	if (Destroyed > 0) { RebuildMesh(); ForceNetUpdate(); }
+	if (Destroyed > 0)
+	{
+		RebuildMesh();
+		ForceNetUpdate();
+		AContactProcBuilding* Bldg = Cast<AContactProcBuilding>(GetOwner());
+		if (!Bldg)
+		{
+			for (TActorIterator<AContactProcBuilding> It(GetWorld()); It; ++It) { if (It->OwnsWallPanel(this)) { Bldg = *It; break; } }
+		}
+		if (Bldg)
+		{
+			Bldg->MirrorWallDamage(this, WorldCenter, RadiusCm);
+			Bldg->NotifyWallDamaged(WorldCenter);
+		}
+	}
 	return Destroyed;
 }
 
@@ -363,16 +493,31 @@ void AContactDestructible::SpawnDebris(const TArray<FVector_NetQuantize>& Positi
 	for (const FVector& P : Positions)
 	{
 		const FVector Radii(
-			Half.X * Rand.FRandRange(0.55f, 1.05f),
-			Half.Y * Rand.FRandRange(0.5f, 1.0f),
-			Half.Z * Rand.FRandRange(0.45f, 0.95f));
-		const FVector Jitter(Rand.FRandRange(-1.f, 1.f), Rand.FRandRange(-1.f, 1.f), Rand.FRandRange(0.f, 1.f));
-		const float Mass = FMath::Max(1.2f, static_cast<float>(Radii.X * Radii.Y * Radii.Z) * 2.2e-3f);   // ~brick density
-		if (SpawnChunk(World, P, GetActorRotation() + FRotator(Rand.FRandRange(-40.f, 40.f), Rand.FRandRange(0.f, 360.f), Rand.FRandRange(-30.f, 30.f)),
-			Radii, MaterialName, Mat, Impulse + Jitter * 280.0, Jitter * 480.0, Mass, Rand.FRandRange(10.f, 18.f), Rand.RandRange(1, 99999)))
+			Half.X * Rand.FRandRange(0.50f, 1.15f),
+			Half.Y * Rand.FRandRange(0.45f, 1.05f),
+			Half.Z * Rand.FRandRange(0.40f, 1.00f));
+		const FVector Jitter(Rand.FRandRange(-1.f, 1.f), Rand.FRandRange(-1.f, 1.f), Rand.FRandRange(-0.1f, 1.f));
+		const float Mass = FMath::Max(1.4f, static_cast<float>(Radii.X * Radii.Y * Radii.Z) * 2.4e-3f);   // ~brick density
+		if (SpawnChunk(World, P, GetActorRotation() + FRotator(Rand.FRandRange(-45.f, 45.f), Rand.FRandRange(0.f, 360.f), Rand.FRandRange(-35.f, 35.f)),
+			Radii, MaterialName, Mat, Impulse * Rand.FRandRange(0.75f, 1.25f) + Jitter * 320.0, Jitter * 540.0, Mass, Rand.FRandRange(14.f, 26.f), Rand.RandRange(1, 99999)))
 		{
 			++DebrisSpawned;
 		}
+		// Secondary faster small brick/mortar chips for multi-scale realism.
+		for (int32 c = 0; c < 2; ++c)
+		{
+			if (Rand.FRand() > 0.65f) { continue; }
+			const FVector ChipR = Radii * Rand.FRandRange(0.24f, 0.46f);
+			const FVector ChipJ(Rand.FRandRange(-1.f, 1.f), Rand.FRandRange(-1.f, 1.f), Rand.FRandRange(0.f, 1.f));
+			SpawnChunk(World, P + ChipJ * 10.f, FRotator(Rand.FRandRange(0.f, 360.f), Rand.FRandRange(0.f, 360.f), Rand.FRandRange(0.f, 360.f)),
+				ChipR, MaterialName, Mat, Impulse * Rand.FRandRange(1.05f, 1.55f) + ChipJ * 460.0, ChipJ * 820.0, Mass * 0.18f, Rand.FRandRange(8.f, 16.f), Rand.RandRange(1, 99999));
+		}
+	}
+	// Throw wood lath / rebar splinters from the breached interior on meaningful breaks.
+	if (Positions.Num() >= 2)
+	{
+		const FVector Dir = Impulse.GetSafeNormal().IsNearlyZero() ? FVector::UpVector : Impulse.GetSafeNormal();
+		ContactExplosion::SpawnWoodSplinters(World, Positions[Positions.Num() / 2], Dir, FMath::Clamp(Positions.Num() / 2, 4, 16), FMath::Clamp(static_cast<float>(Impulse.Size()) * 1.1f, 320.f, 880.f), true);
 	}
 }
 
@@ -399,6 +544,7 @@ void AContactBlastMarker::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AContactBlastMarker, EnergyJ);
+	DOREPLIFETIME(AContactBlastMarker, GroundDamageScale);
 }
 
 void AContactBlastMarker::BeginPlay()
@@ -420,7 +566,7 @@ void AContactBlastMarker::Tick(float Dt)
 		{
 			bFxPlayed = true;
 			// Dig the crater on every machine (including dedicated server collision). Visual FX stay off dedicated.
-			ContactExplosion::SpawnGroundBurst(GetWorld(), GetActorLocation(), EnergyJ);
+			ContactExplosion::SpawnGroundBurst(GetWorld(), GetActorLocation(), EnergyJ, GroundDamageScale);
 			if (GetNetMode() != NM_DedicatedServer)
 			{
 				const float Kg = EnergyJ / 4.184e6f;
@@ -440,13 +586,266 @@ namespace ContactExplosion
 		return 100.f * FMath::Sqrt(FMath::Max(0.f, EnergyJ * 0.02f / 500.f - 1.f));
 	}
 
-	void SpawnGroundBurst(UWorld* World, const FVector& Center, float EnergyJ)
+	void SpawnGlassShards(UWorld* World, const FVector& PaneCenter, const FRotator& PaneRot, float HalfW, float HalfH, const FVector& HitPoint, const FVector& HitDir, float SpeedCmS)
 	{
-		if (!World) { return; }
+		if (!World || World->GetNetMode() == NM_DedicatedServer) { return; }
+		static UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		UMaterialInterface* GlassMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/MI_Obj_Glass.MI_Obj_Glass"));
+		if (!Cube) { return; }
+
+		FRandomStream Rand(static_cast<int32>(PaneCenter.X * 0.37f + PaneCenter.Y * 0.71f + PaneCenter.Z * 1.13f));
+		const FQuat Q = PaneRot.Quaternion();
+		const FVector Right = Q.GetRightVector();
+		const FVector Up = Q.GetUpVector();
+		const FVector Dir = HitDir.GetSafeNormal().IsNearlyZero() ? Q.GetForwardVector() : HitDir.GetSafeNormal();
+		const float Drive = FMath::Clamp(SpeedCmS * 0.045f, 120.f, 520.f);
+		const int32 Count = FMath::Clamp(FMath::RoundToInt((HalfW * HalfH) / 95.f), 14, 22);
+
+		for (int32 i = 0; i < Count; ++i)
+		{
+			TrimDebris();
+			const float U = Rand.FRandRange(-0.92f, 0.92f);
+			const float Vp = Rand.FRandRange(-0.92f, 0.92f);
+			const FVector Pos = PaneCenter + Right * (U * HalfW) + Up * (Vp * HalfH) + Dir * Rand.FRandRange(0.5f, 2.5f);
+			const FVector FromHit = Pos - HitPoint;
+			const float DistCm = static_cast<float>(FromHit.Size());
+			const float Near01 = 1.f - FMath::Clamp(DistCm / FMath::Max(HalfW + HalfH, 20.f), 0.f, 1.f);
+			const FVector Radial = FromHit.GetSafeNormal().IsNearlyZero() ? Right * Rand.FRandRange(-1.f, 1.f) + Up * Rand.FRandRange(-1.f, 1.f) : FromHit.GetSafeNormal();
+
+			// Shards closest to the bullet/blast burst forward and radially; outer shards tumble and shower down.
+			const FVector Vel = Dir * (Drive * (0.35f + 0.85f * Near01) * Rand.FRandRange(0.7f, 1.35f))
+				+ Radial * (Rand.FRandRange(45.f, 185.f) * (0.4f + 0.6f * Near01))
+				+ FVector(0.f, 0.f, Rand.FRandRange(-90.f, 70.f));
+			const FVector AngDeg(Rand.FRandRange(-780.f, 780.f), Rand.FRandRange(-780.f, 780.f), Rand.FRandRange(-780.f, 780.f));
+
+			const float SW = Rand.FRandRange(3.2f, 9.5f) * (0.75f + 0.45f * (1.f - Near01));
+			const float SH = Rand.FRandRange(4.0f, 12.5f) * (0.75f + 0.45f * (1.f - Near01));
+			const FRotator Rot = (Q * FRotator(Rand.FRandRange(-20.f, 20.f), Rand.FRandRange(-20.f, 20.f), Rand.FRandRange(0.f, 360.f)).Quaternion()).Rotator();
+
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			AStaticMeshActor* Piece = World->SpawnActor<AStaticMeshActor>(Pos, Rot, Params);
+			if (!Piece) { continue; }
+			Piece->SetMobility(EComponentMobility::Movable);
+			UStaticMeshComponent* Body = Piece->GetStaticMeshComponent();
+			Body->SetStaticMesh(Cube);
+			Body->SetWorldScale3D(FVector(0.012f, SW * 0.014f, SH * 0.014f));
+			Body->SetVisibility(false);
+			Body->SetHiddenInGame(true);
+			Body->SetCollisionProfileName(TEXT("PhysicsActor"));
+			Body->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+			Body->SetSimulatePhysics(true);
+			Body->SetMassOverrideInKg(NAME_None, 0.12f);
+			Body->SetLinearDamping(0.25f);
+			Body->SetPhysicsLinearVelocity(Vel);
+			Body->SetPhysicsAngularVelocityInDegrees(AngDeg);
+
+			// Jagged thin triangular/diamond glass shard mesh (compensate Body's non-uniform scale).
+			UProceduralMeshComponent* Vis = NewObject<UProceduralMeshComponent>(Piece, TEXT("ShardVis"));
+			Vis->SetupAttachment(Body);
+			Vis->SetMobility(EComponentMobility::Movable);
+			Vis->SetRelativeScale3D(FVector(1.f / FMath::Max(Body->GetComponentScale().X, 1e-3f), 1.f / FMath::Max(Body->GetComponentScale().Y, 1e-3f), 1.f / FMath::Max(Body->GetComponentScale().Z, 1e-3f)));
+			Vis->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Vis->SetGenerateOverlapEvents(false);
+			Vis->SetCastShadow(false);
+
+			const FVector P0(0.f, -SW * Rand.FRandRange(0.3f, 0.6f), -SH * Rand.FRandRange(0.3f, 0.6f));
+			const FVector P1(0.f, +SW * Rand.FRandRange(0.3f, 0.7f), -SH * Rand.FRandRange(0.05f, 0.4f));
+			const FVector P2(0.f, +SW * Rand.FRandRange(-0.4f, 0.5f), +SH * Rand.FRandRange(0.4f, 0.8f));
+			TArray<FVector> V = { P0, P1, P2 };
+			TArray<int32> Tri = { 0, 1, 2, 0, 2, 1 };
+			TArray<FVector> Nr = { FVector(1, 0, 0), FVector(1, 0, 0), FVector(1, 0, 0) };
+			TArray<FVector2D> UV = { FVector2D(0, 0), FVector2D(1, 0), FVector2D(0.5f, 1) };
+			if (Rand.FRand() < 0.45f)
+			{
+				V.Add(FVector(0.f, -SW * Rand.FRandRange(0.2f, 0.65f), +SH * Rand.FRandRange(0.1f, 0.5f)));
+				Nr.Add(FVector(1, 0, 0));
+				UV.Add(FVector2D(0, 1));
+				Tri.Append({ 0, 2, 3, 0, 3, 2 });
+			}
+			TArray<FLinearColor> Col; TArray<FProcMeshTangent> Tan;
+			Vis->CreateMeshSection_LinearColor(0, V, Tri, Nr, UV, Col, Tan, false);
+			if (GlassMat) { Vis->SetMaterial(0, GlassMat); }
+			Vis->RegisterComponent();
+
+			Piece->SetLifeSpan(Rand.FRandRange(10.f, 18.f));
+			GDebris.Add(Piece);
+		}
+	}
+
+	void SpawnWoodSplinters(UWorld* World, const FVector& At, const FVector& Dir, int32 Count, float SpeedCmS, bool bIncludeMetalBits)
+	{
+		if (!World || World->GetNetMode() == NM_DedicatedServer || Count <= 0) { return; }
+		UMaterialInterface* WoodMat = ContactMaterials::ForSurface(EContactSurface::Wood);
+		if (!WoodMat) { WoodMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/MI_Wood.MI_Wood")); }
+		UMaterialInterface* MetalMat = bIncludeMetalBits ? ContactMaterials::ForSurface(EContactSurface::Metal) : nullptr;
+		FRandomStream Rand(static_cast<int32>(At.X * 0.53f + At.Y * 0.89f + At.Z * 1.37f) ^ Count);
+		const FVector Fwd = Dir.GetSafeNormal().IsNearlyZero() ? FVector::ForwardVector : Dir.GetSafeNormal();
+		FVector Right, Up;
+		Fwd.FindBestAxisVectors(Right, Up);
+
+		const int32 N = FMath::Clamp(Count, 1, 28);
+		for (int32 i = 0; i < N; ++i)
+		{
+			const bool bMetal = bIncludeMetalBits && MetalMat && (i < 2);
+			const FVector Pos = At + Right * Rand.FRandRange(-10.f, 10.f) + Up * Rand.FRandRange(-14.f, 14.f) + Fwd * Rand.FRandRange(1.f, 4.f);
+			// Mostly spray through the breach (along Fwd), with a few chips kicking back toward the shooter.
+			const float SideSign = (Rand.FRand() < 0.78f) ? 1.f : -0.45f;
+			const FVector Cone = (Fwd * SideSign * Rand.FRandRange(0.55f, 1.25f)
+				+ Right * Rand.FRandRange(-0.85f, 0.85f)
+				+ Up * Rand.FRandRange(-0.65f, 0.95f)).GetSafeNormal();
+			const FVector Vel = Cone * (SpeedCmS * Rand.FRandRange(0.45f, 1.35f)) + FVector(0.f, 0.f, Rand.FRandRange(20.f, 140.f));
+			const FVector Ang(Rand.FRandRange(-920.f, 920.f), Rand.FRandRange(-920.f, 920.f), Rand.FRandRange(-920.f, 920.f));
+			const FVector Radii = bMetal
+				? FVector(Rand.FRandRange(1.2f, 2.2f), Rand.FRandRange(1.8f, 3.2f), Rand.FRandRange(0.8f, 1.5f))
+				: FVector(Rand.FRandRange(0.9f, 1.9f), Rand.FRandRange(1.4f, 3.4f), Rand.FRandRange(6.5f, 20.f));
+			SpawnChunk(World, Pos, FRotator(Rand.FRandRange(0.f, 360.f), Rand.FRandRange(0.f, 360.f), Rand.FRandRange(0.f, 360.f)),
+				Radii, bMetal ? TEXT("Metal") : TEXT("Wood"), bMetal ? MetalMat : WoodMat,
+				Vel, Ang, bMetal ? 0.35f : 0.22f, Rand.FRandRange(12.f, 22.f), Rand.RandRange(1, 99999));
+		}
+	}
+
+	void SpawnBreachedDoor(UWorld* World, const FTransform& LeafWorld, float LeafW, float LeafH, float LeafT, const FVector& HitPoint, const FVector& HitDir, float EnergyJ)
+	{
+		if (!World || World->GetNetMode() == NM_DedicatedServer) { return; }
+		static UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		if (!Cube) { return; }
+		TrimDebris();
+
+		const FVector CentreWorld = LeafWorld.TransformPosition(FVector(0.f, LeafW * 0.5f, LeafH * 0.5f));
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AStaticMeshActor* Piece = World->SpawnActor<AStaticMeshActor>(CentreWorld, LeafWorld.Rotator(), Params);
+		if (!Piece) { return; }
+		Piece->SetMobility(EComponentMobility::Movable);
+
+		UStaticMeshComponent* Body = Piece->GetStaticMeshComponent();
+		Body->SetStaticMesh(Cube);
+		const FVector BodyScale(FMath::Max(LeafT, 3.f) * 0.01f, FMath::Max(LeafW, 40.f) * 0.01f, FMath::Max(LeafH, 100.f) * 0.01f);
+		Body->SetWorldScale3D(BodyScale);
+		Body->SetVisibility(false);
+		Body->SetHiddenInGame(true);
+		Body->SetCollisionProfileName(TEXT("PhysicsActor"));
+		// Ignore pawns so players can rush straight into the breached room without snagging on the fallen slab.
+		Body->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+		Body->SetSimulatePhysics(true);
+		Body->SetEnableGravity(true);
+		Body->SetMassOverrideInKg(NAME_None, 26.f);
+		Body->SetLinearDamping(0.22f);
+		Body->SetAngularDamping(0.40f);
+		Body->SetAllPhysicsPosition(CentreWorld);
+		Body->SetAllPhysicsRotation(LeafWorld.GetRotation());
+
+		UProceduralMeshComponent* Vis = NewObject<UProceduralMeshComponent>(Piece, TEXT("BreachedDoorVis"));
+		Vis->SetupAttachment(Body);
+		Vis->SetMobility(EComponentMobility::Movable);
+		Vis->SetRelativeScale3D(FVector(1.f / BodyScale.X, 1.f / BodyScale.Y, 1.f / BodyScale.Z));
+		Vis->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Vis->SetGenerateOverlapEvents(false);
+		Vis->SetCastShadow(true);
+
+		FContactMeshKit Kit;
+		FContactMeshSection& Wood = Kit.Section(TEXT("Wood"));
+		Wood.MaterialName = TEXT("Wood");
+		FContactMeshSection& Paint = Kit.Section(TEXT("Obj_Paint"));
+		Paint.MaterialName = TEXT("Obj_Paint");
+		FContactMeshSection& Metal = Kit.Section(TEXT("Metal"));
+		Metal.MaterialName = TEXT("Metal");
+		Wood.AddBox(FTransform::Identity, FVector(LeafT * 0.5f, LeafW * 0.5f, LeafH * 0.5f));
+		Paint.AddBox(FTransform(FVector(LeafT * 0.55f, -LeafW * 0.08f, LeafH * 0.12f)), FVector(1.2f, LeafW * 0.28f, LeafH * 0.22f));
+		Paint.AddBox(FTransform(FVector(LeafT * 0.55f, -LeafW * 0.08f, -LeafH * 0.18f)), FVector(1.2f, LeafW * 0.28f, LeafH * 0.22f));
+		Metal.AddBox(FTransform(FVector(LeafT * 0.7f, LeafW * 0.35f, 0.f)), FVector(2.f, 2.5f, 8.f));
+		Kit.Build(Vis, false);
+		Vis->RegisterComponent();
+
+		// Apply real 3D impulse at the exact shotgun/blast impact point for physical torque & tumbling.
+		const FVector Fwd = HitDir.GetSafeNormal().IsNearlyZero() ? LeafWorld.GetUnitAxis(EAxis::X) : HitDir.GetSafeNormal();
+		const float ImpulseMag = FMath::Clamp(EnergyJ * 2.1f, 9500.f, 28000.f);
+		const FVector Impulse = Fwd * ImpulseMag + FVector(0.f, 0.f, FMath::Clamp(ImpulseMag * 0.28f, 2600.f, 7500.f));
+		Body->WakeAllRigidBodies();
+		Body->AddImpulseAtLocation(Impulse, HitPoint);
+
+		Piece->SetLifeSpan(120.f);
+		GDebris.Add(Piece);
+	}
+
+	void SpawnRoofCollapse(UWorld* World, const FTransform& BuildingWorld, const FVector2D& HalfSizeCm, float RoofBaseZ, float RoofThickCm, FName RoofMat, const FVector& BlastCenter, int32 Seed)
+	{
+		if (!World || World->GetNetMode() == NM_DedicatedServer) { return; }
+		static UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		if (!Cube) { return; }
+		FRandomStream Rng(Seed * 48271 + 19);
+		const int32 Cols = FMath::Clamp(FMath::RoundToInt(HalfSizeCm.X / 170.f), 2, 4);
+		const int32 Rows = FMath::Clamp(FMath::RoundToInt(HalfSizeCm.Y / 170.f), 2, 3);
+		const float SlabX = (HalfSizeCm.X * 2.f) / Cols;
+		const float SlabY = (HalfSizeCm.Y * 2.f) / Rows;
+		const float SlabZ = FMath::Max(RoofThickCm, 16.f);
+
+		for (int32 r = 0; r < Rows; ++r)
+		for (int32 c = 0; c < Cols; ++c)
+		{
+			TrimDebris();
+			const float LX = -HalfSizeCm.X + (c + 0.5f) * SlabX;
+			const float LY = -HalfSizeCm.Y + (r + 0.5f) * SlabY;
+			const FVector PosW = BuildingWorld.TransformPosition(FVector(LX, LY, RoofBaseZ + SlabZ * 0.5f));
+			const FRotator RotW = BuildingWorld.Rotator() + FRotator(Rng.FRandRange(-8.f, 8.f), Rng.FRandRange(-6.f, 6.f), Rng.FRandRange(-8.f, 8.f));
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			AStaticMeshActor* Piece = World->SpawnActor<AStaticMeshActor>(PosW, RotW, Params);
+			if (!Piece) { continue; }
+			Piece->SetMobility(EComponentMobility::Movable);
+
+			const FVector Scale(SlabX * Rng.FRandRange(0.78f, 0.94f) * 0.01f, SlabY * Rng.FRandRange(0.78f, 0.94f) * 0.01f, SlabZ * 0.01f);
+			UStaticMeshComponent* Body = Piece->GetStaticMeshComponent();
+			Body->SetStaticMesh(Cube);
+			Body->SetWorldScale3D(Scale);
+			Body->SetVisibility(false);
+			Body->SetHiddenInGame(true);
+			Body->SetCollisionProfileName(TEXT("PhysicsActor"));
+			Body->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+			Body->SetSimulatePhysics(true);
+			Body->SetEnableGravity(true);
+			Body->SetMassOverrideInKg(NAME_None, FMath::Clamp(SlabX * SlabY * 0.012f, 80.f, 420.f));
+			Body->SetLinearDamping(0.28f);
+			Body->SetAngularDamping(0.45f);
+
+			UProceduralMeshComponent* Vis = NewObject<UProceduralMeshComponent>(Piece, TEXT("RoofSlabVis"));
+			Vis->SetupAttachment(Body);
+			Vis->SetMobility(EComponentMobility::Movable);
+			Vis->SetRelativeScale3D(FVector(1.f / Scale.X, 1.f / Scale.Y, 1.f / Scale.Z));
+			Vis->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Vis->SetCastShadow(true);
+			FContactMeshKit Kit;
+			FContactMeshSection& Sec = Kit.Section(RoofMat);
+			Sec.MaterialName = RoofMat;
+			Sec.AddBox(FTransform::Identity, FVector(Scale.X * 50.f, Scale.Y * 50.f, Scale.Z * 50.f));
+			Kit.Build(Vis, false);
+			Vis->RegisterComponent();
+
+			const FVector Away = (PosW - BlastCenter).GetSafeNormal();
+			const FVector Vel = Away * Rng.FRandRange(90.f, 260.f) + FVector(0.f, 0.f, Rng.FRandRange(-140.f, 80.f));
+			const FVector Ang(Rng.FRandRange(-95.f, 95.f), Rng.FRandRange(-95.f, 95.f), Rng.FRandRange(-45.f, 45.f));
+			Body->SetPhysicsLinearVelocity(Vel);
+			Body->SetPhysicsAngularVelocityInDegrees(Ang);
+			Piece->SetLifeSpan(90.f);
+			GDebris.Add(Piece);
+		}
+		const FVector RoofMid = BuildingWorld.TransformPosition(FVector(0.f, 0.f, RoofBaseZ));
+		SpawnWoodSplinters(World, RoofMid, FVector::UpVector, 24, 520.f, true);
+		if (UContactAudioSubsystem* Audio = UContactAudioSubsystem::Get(World))
+		{
+			Audio->PlayAt(ContactAudio::ESound::DebrisCrash, RoofMid, 1.65f, EContactSurface::Concrete, true);
+		}
+	}
+
+	void SpawnGroundBurst(UWorld* World, const FVector& Center, float EnergyJ, float GroundDamageScale)
+	{
+		if (!World || GroundDamageScale <= 0.02f) { return; }
+		const float GroundScale = FMath::Clamp(GroundDamageScale, 0.f, 1.f);
 		const float Kg = FMath::Max(EnergyJ / 4.184e6f, 0.02f);
 		const float CubeRootKg = FMath::Pow(Kg, 1.f / 3.f);
-		const float RadiusCm = FMath::Clamp(420.f * CubeRootKg, 280.f, 1600.f);   // RPG ~1.3 kg → ~460 cm
-		const float DepthCm = FMath::Clamp(160.f + 130.f * CubeRootKg, 140.f, 420.f); // dig down, not up
+		const float RadiusCm = FMath::Clamp(420.f * CubeRootKg, 280.f, 1600.f) * FMath::Lerp(0.40f, 1.f, GroundScale);
+		const float DepthCm = FMath::Clamp(160.f + 130.f * CubeRootKg, 140.f, 420.f) * GroundScale;
 
 		FHitResult Ground;
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(ContactCrater), false);
@@ -456,15 +855,19 @@ namespace ContactExplosion
 		int32 TerrainSeed = 0;
 		AContactTerrainStreamer* TerrainActor = nullptr;
 		for (TActorIterator<AContactTerrainStreamer> It(World); It; ++It) { TerrainActor = *It; break; }
+		bool bHitBuilding = false;
 		if (World->LineTraceSingleByChannel(Ground, Center + FVector(0, 0, 400), Center - FVector(0, 0, 4000), ECC_Visibility, Q))
 		{
 			HitAt = Ground.ImpactPoint;
 			HitN = Ground.ImpactNormal.GetSafeNormal();
+			AActor* GA = Ground.GetActor();
+			bHitBuilding = GA && (GA->IsA<AContactProcBuilding>() || GA->IsA<AContactDestructible>() || (GA->GetOwner() && GA->GetOwner()->IsA<AContactProcBuilding>()));
 		}
 		else if (TerrainActor)
 		{
 			HitAt = FVector(Center.X, Center.Y, ContactTerrain::HeightAt(TerrainActor->Seed, Center.X, Center.Y));
 		}
+		if (bHitBuilding) { return; }
 		if (TerrainActor)
 		{
 			TerrainSeed = TerrainActor->Seed;
@@ -528,7 +931,7 @@ namespace ContactExplosion
 		}
 	}
 
-	FResult Detonate(UWorld* World, const FVector& Center, float EnergyJ, AActor* Instigator)
+	FResult Detonate(UWorld* World, const FVector& Center, float EnergyJ, AActor* Instigator, float GroundDamageScale)
 	{
 		FResult R;
 		if (!World || World->GetNetMode() == NM_Client) { return R; }
@@ -562,6 +965,16 @@ namespace ContactExplosion
 			const int32 N = It->ApplyBlast(Center, Radius, EnergyJ);
 			if (N > 0) { R.CellsDestroyed += N; ++R.StructuresHit; }
 		}
+		// Blow out nearby house windows and rip hinged doors off their frames with the shockwave.
+		const float GlassRadius = FMath::Max(Radius * 1.45f, 350.f);
+		for (TActorIterator<AContactProcBuilding> It(World); It; ++It)
+		{
+			It->ShatterNear(Center, GlassRadius);
+		}
+		for (TActorIterator<AContactInteractiveDoor> It(World); It; ++It)
+		{
+			It->ApplyBlast(Center, GlassRadius, EnergyJ);
+		}
 
 		// Helicopters (and anything else that takes airframe damage): a close blast wrecks them.
 		for (TActorIterator<AContactVehicle> It(World); It; ++It)
@@ -576,7 +989,11 @@ namespace ContactExplosion
 		}
 
 		FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		if (AContactBlastMarker* Marker = World->SpawnActor<AContactBlastMarker>(Center, FRotator::ZeroRotator, P)) { Marker->EnergyJ = EnergyJ; }
+		if (AContactBlastMarker* Marker = World->SpawnActor<AContactBlastMarker>(Center, FRotator::ZeroRotator, P))
+		{
+			Marker->GroundDamageScale = FMath::Clamp(GroundDamageScale, 0.f, 1.f);
+			Marker->EnergyJ = EnergyJ;
+		}
 		if (World->GetNetMode() != NM_DedicatedServer)
 		{
 			if (UContactAudioSubsystem* A = UContactAudioSubsystem::Get(World)) { A->PlayAt(ContactAudio::ESound::Explosion, Center, 1.f); }

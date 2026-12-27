@@ -12,6 +12,8 @@
 #include "Rendering/NaniteResources.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -231,7 +233,8 @@ namespace
 		static const FSpeciesList Conifer{ { TEXT("scots-pine"), TEXT("norway-spruce"), TEXT("norway-spruce"), TEXT("young-spruce"), TEXT("dead-spruce") }, 900.f, 1700.f, false };
 		static const FSpeciesList Bush{ { TEXT("hazel-shrub"), TEXT("juniper-shrub"), TEXT("bracken-fern") }, 80.f, 200.f, false };
 		static const FSpeciesList Rock{ { TEXT("granite-boulder"), TEXT("limestone-boulder-medium"), TEXT("half-buried-boulder") }, 0.8f, 1.5f, true };
-		static const FSpeciesList Grass{ { TEXT("grass-clump"), TEXT("grass-clump"), TEXT("bracken-fern") }, 0.55f, 1.15f, true };
+		// Bracken is about 2 m across at its native size; stretched as grass it became fronds several metres wide.
+		static const FSpeciesList Grass{ { TEXT("grass-clump"), TEXT("grass-clump"), TEXT("grass-clump"), TEXT("grass-clump"), TEXT("grass-clump") }, 0.72f, 1.38f, true };
 		switch (Kind)
 		{
 		case ContactVegetation::EKind::Deciduous: return Deciduous;
@@ -242,7 +245,30 @@ namespace
 		}
 	}
 
-	struct FBucket { TArray<FTransform> Transforms; bool bSolid = false; bool bSmall = false; bool bGrass = false; };
+	struct FBucket
+	{
+		TArray<FTransform> Transforms;
+		bool bSolid = false;
+		bool bSmall = false;
+		bool bGrass = false;
+		bool bInteractive = false;
+		EContactFoliageKind FoliageKind = EContactFoliageKind::Grass;
+	};
+}
+
+void FContactFoliageLayer::RebuildGrid()
+{
+	for (int32 b = 0; b < GridDim * GridDim; ++b) { Grid[b].Reset(); }
+	// LocalPos is relative to cell center (Origin), spanning [-5000, +5000] cm.
+	constexpr float HalfCell = 5000.f;
+	constexpr float InvBucket = GridDim / 10000.f;
+	for (int32 i = 0; i < Instances.Num(); ++i)
+	{
+		const FVector& P = Instances[i].LocalPos;
+		const int32 GX = FMath::Clamp(FMath::FloorToInt((P.X + HalfCell) * InvBucket), 0, GridDim - 1);
+		const int32 GY = FMath::Clamp(FMath::FloorToInt((P.Y + HalfCell) * InvBucket), 0, GridDim - 1);
+		Grid[GY * GridDim + GX].Add(i);
+	}
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -261,28 +287,271 @@ AContactVegetationCell::AContactVegetationCell()
 	Mesh->SetCastShadow(true);
 }
 
+namespace
+{
+	struct FVegetationInteractor
+	{
+		FVector Pos;
+		FVector Vel;
+		float SpeedCmS;
+		float RadiusBoost;
+	};
+
+	const TArray<FVegetationInteractor>& GatherInteractors(UWorld* World, FVector& OutCamPos, bool& bOutHasCam)
+	{
+		static uint64 CachedFrame = MAX_uint64;
+		static TWeakObjectPtr<UWorld> CachedWorld;
+		static TArray<FVegetationInteractor> List;
+		static FVector CachedCam = FVector::ZeroVector;
+		static bool bCachedCam = false;
+		if (CachedFrame == GFrameCounter && CachedWorld.Get() == World)
+		{
+			OutCamPos = CachedCam;
+			bOutHasCam = bCachedCam;
+			return List;
+		}
+		CachedFrame = GFrameCounter;
+		CachedWorld = World;
+		List.Reset();
+		bCachedCam = false;
+		if (World)
+		{
+			if (const APlayerController* PC = World->GetFirstPlayerController())
+			{
+				FRotator Unused;
+				PC->GetPlayerViewPoint(CachedCam, Unused);
+				bCachedCam = true;
+			}
+			for (TActorIterator<APawn> It(World); It; ++It)
+			{
+				const APawn* Pawn = *It;
+				if (!IsValid(Pawn) || Pawn->IsHidden()) { continue; }
+				const FVector Vel = Pawn->GetVelocity();
+				const float Speed = Vel.Size2D();
+				// Wider wake when sprinting or driving a larger pawn.
+				const float SimpleR = FMath::Clamp(Pawn->GetSimpleCollisionRadius(), 30.f, 220.f);
+				List.Add({ Pawn->GetActorLocation(), Vel, Speed, SimpleR + FMath::Clamp(Speed * 0.08f, 0.f, 45.f) });
+			}
+		}
+		OutCamPos = CachedCam;
+		bOutHasCam = bCachedCam;
+		return List;
+	}
+
+	FQuat ComposeBendRotation(const FRotator& BaseRot, float BendXDeg, float BendYDeg)
+	{
+		// Tilt the plant away from the character in world XY without spinning its yaw.
+		const float MagSq = BendXDeg * BendXDeg + BendYDeg * BendYDeg;
+		const FQuat BaseQ = BaseRot.Quaternion();
+		if (MagSq < 0.0004f) { return BaseQ; }
+		const float MagDeg = FMath::Sqrt(MagSq);
+		// Rotating +Z toward (BendX, BendY, 0) uses axis = cross(+Z, dir) = (-BendY, BendX, 0) / Mag.
+		const FVector Axis(-BendYDeg / MagDeg, BendXDeg / MagDeg, 0.f);
+		return FQuat(Axis, FMath::DegreesToRadians(MagDeg)) * BaseQ;
+	}
+}
+
 void AContactVegetationCell::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (GrassHisms.Num() == 0) { return; }
-	WindPhase += DeltaSeconds;
-	const float Gust = FMath::Sin(WindPhase * 1.7f) * 4.5f + FMath::Sin(WindPhase * 0.55f + 1.3f) * 2.2f;
-	for (UHierarchicalInstancedStaticMeshComponent* H : GrassHisms)
+	if (FoliageLayers.Num() == 0) { return; }
+	UWorld* World = GetWorld();
+	if (!World || World->GetNetMode() == NM_DedicatedServer) { return; }
+
+	const float Dt = FMath::Clamp(DeltaSeconds, 0.001f, 0.05f);
+	WindPhase += Dt;
+	const FVector CellOrigin = GetActorLocation();
+
+	FVector CamPos = FVector::ZeroVector;
+	bool bHasCam = false;
+	const TArray<FVegetationInteractor>& Interactors = GatherInteractors(World, CamPos, bHasCam);
+
+	// Skip wind on distant cells; still update any cell that has active spring-back instances or a nearby pawn.
+	const bool bNearCam = !bHasCam || FVector::DistSquared2D(CellOrigin, CamPos) < (7500.f * 7500.f);
+	const float Gust = FMath::Sin(WindPhase * 1.7f) * 3.8f + FMath::Sin(WindPhase * 0.55f + 1.3f) * 1.9f;
+	constexpr float HalfCell = 5000.f;
+	constexpr float InvBucket = FContactFoliageLayer::GridDim / 10000.f;
+
+	for (FContactFoliageLayer& Layer : FoliageLayers)
 	{
-		if (!H || H->GetInstanceCount() == 0) { continue; }
-		const int32 N = H->GetInstanceCount();
-		const int32 Step = FMath::Max(1, N / 80);   // lean a subset each frame so dense lawns stay cheap
-		for (int32 i = (FMath::FloorToInt(WindPhase * 17.f) % Step); i < N; i += Step)
+		UHierarchicalInstancedStaticMeshComponent* H = Layer.Hism;
+		const int32 N = Layer.Instances.Num();
+		if (!H || N == 0 || H->GetInstanceCount() != N) { continue; }
+
+		float BaseRadius = 110.f;
+		float MaxBend = 68.f;
+		float Stiffness = 26.f;
+		float Damping = 5.4f;
+		float FlattenZ = 0.42f;
+		float MaxZDiff = 220.f;
+		switch (Layer.Kind)
 		{
-			FTransform T;
-			if (!H->GetInstanceTransform(i, T, true)) { continue; }
-			FRotator R = T.Rotator();
-			R.Pitch = Gust + FMath::Sin(WindPhase * 2.1f + i * 0.37f) * 3.f;
-			R.Roll = FMath::Sin(WindPhase * 1.3f + i * 0.19f) * 2.f;
-			T.SetRotation(R.Quaternion());
-			H->UpdateInstanceTransform(i, T, true, false, true);
+		case EContactFoliageKind::Grass:
+			BaseRadius = 105.f; MaxBend = 70.f; Stiffness = 22.f; Damping = 5.2f; FlattenZ = 0.45f; MaxZDiff = 200.f;
+			break;
+		case EContactFoliageKind::Bush:
+			BaseRadius = 135.f; MaxBend = 46.f; Stiffness = 18.f; Damping = 4.2f; FlattenZ = 0.14f; MaxZDiff = 260.f;
+			break;
+		case EContactFoliageKind::TreeFoliage:
+			BaseRadius = 155.f; MaxBend = 11.f; Stiffness = 14.f; Damping = 3.2f; FlattenZ = 0.02f; MaxZDiff = 340.f;
+			break;
 		}
-		H->MarkRenderStateDirty();
+
+		// 1. Push instances near any pawn using the spatial grid.
+		for (const FVegetationInteractor& Actor : Interactors)
+		{
+			const FVector Rel = Actor.Pos - CellOrigin;
+			const float Radius = BaseRadius + Actor.RadiusBoost;
+			if (FMath::Abs(Rel.X) > HalfCell + Radius || FMath::Abs(Rel.Y) > HalfCell + Radius) { continue; }
+			const int32 MinX = FMath::Clamp(FMath::FloorToInt((Rel.X - Radius + HalfCell) * InvBucket), 0, FContactFoliageLayer::GridDim - 1);
+			const int32 MaxX = FMath::Clamp(FMath::FloorToInt((Rel.X + Radius + HalfCell) * InvBucket), 0, FContactFoliageLayer::GridDim - 1);
+			const int32 MinY = FMath::Clamp(FMath::FloorToInt((Rel.Y - Radius + HalfCell) * InvBucket), 0, FContactFoliageLayer::GridDim - 1);
+			const int32 MaxY = FMath::Clamp(FMath::FloorToInt((Rel.Y + Radius + HalfCell) * InvBucket), 0, FContactFoliageLayer::GridDim - 1);
+			const float R2 = Radius * Radius;
+			const float SpeedScale = 1.f + FMath::Clamp(Actor.SpeedCmS / 420.f, 0.f, 0.85f);
+
+			for (int32 GY = MinY; GY <= MaxY; ++GY)
+			{
+				for (int32 GX = MinX; GX <= MaxX; ++GX)
+				{
+					const TArray<int32>& Bucket = Layer.Grid[GY * FContactFoliageLayer::GridDim + GX];
+					for (int32 Idx : Bucket)
+					{
+						FContactFoliageInstance& Inst = Layer.Instances[Idx];
+						if (FMath::Abs(Rel.Z - Inst.LocalPos.Z) > MaxZDiff) { continue; }
+						const float DX = Inst.LocalPos.X - Rel.X;
+						const float DY = Inst.LocalPos.Y - Rel.Y;
+						const float D2 = DX * DX + DY * DY;
+						if (D2 >= R2) { continue; }
+
+						const float Dist = FMath::Sqrt(D2);
+						const float Falloff = 1.f - (Dist / Radius);
+						const float Smooth = Falloff * Falloff * (3.f - 2.f * Falloff);
+						float DirX = 1.f, DirY = 0.f;
+						if (Dist > 1.f) { DirX = DX / Dist; DirY = DY / Dist; }
+						else if (Actor.SpeedCmS > 10.f)
+						{
+							// Directly underfoot: push forward/sideways along travel direction.
+							DirX = static_cast<float>(Actor.Vel.X / Actor.SpeedCmS);
+							DirY = static_cast<float>(Actor.Vel.Y / Actor.SpeedCmS);
+						}
+						const float TargetMag = FMath::Min(MaxBend, MaxBend * Smooth * SpeedScale);
+						const float TargetX = DirX * TargetMag;
+						const float TargetY = DirY * TargetMag;
+						// Blend strongly toward target push so plants part immediately without snapping.
+						const float PushRate = 1.f - FMath::Exp(-18.f * Dt);
+						if (Layer.Kind == EContactFoliageKind::TreeFoliage)
+						{
+							// Trees shake when bumped/walked past rather than flattening.
+							if (Actor.SpeedCmS > 35.f)
+							{
+								const float Shake = 0.5f + 0.5f * FMath::Sin(WindPhase * 11.f + Idx * 2.1f);
+								Inst.VelX += DirX * TargetMag * 12.f * Shake * Dt;
+								Inst.VelY += DirY * TargetMag * 12.f * Shake * Dt;
+							}
+						}
+						else
+						{
+							Inst.BendX = FMath::Lerp(Inst.BendX, TargetX, PushRate);
+							Inst.BendY = FMath::Lerp(Inst.BendY, TargetY, PushRate);
+							Inst.VelX *= FMath::Exp(-6.f * Dt);
+							Inst.VelY *= FMath::Exp(-6.f * Dt);
+						}
+						if (!Inst.bActive)
+						{
+							Inst.bActive = 1;
+							Layer.ActiveIndices.Add(Idx);
+						}
+					}
+				}
+			}
+		}
+
+		bool bDirty = false;
+
+		// 2. Integrate damped spring-back for all active bent/swaying instances.
+		for (int32 a = Layer.ActiveIndices.Num() - 1; a >= 0; --a)
+		{
+			const int32 Idx = Layer.ActiveIndices[a];
+			FContactFoliageInstance& Inst = Layer.Instances[Idx];
+			const float AccX = -Stiffness * Inst.BendX - Damping * Inst.VelX;
+			const float AccY = -Stiffness * Inst.BendY - Damping * Inst.VelY;
+			Inst.VelX += AccX * Dt;
+			Inst.VelY += AccY * Dt;
+			Inst.BendX = FMath::Clamp(Inst.BendX + Inst.VelX * Dt, -MaxBend, MaxBend);
+			Inst.BendY = FMath::Clamp(Inst.BendY + Inst.VelY * Dt, -MaxBend, MaxBend);
+
+			const float BendSq = Inst.BendX * Inst.BendX + Inst.BendY * Inst.BendY;
+			const float VelSq = Inst.VelX * Inst.VelX + Inst.VelY * Inst.VelY;
+			if (BendSq < 0.04f && VelSq < 0.25f)
+			{
+				Inst.BendX = Inst.BendY = Inst.VelX = Inst.VelY = 0.f;
+				Inst.bActive = 0;
+				Layer.ActiveIndices.RemoveAtSwap(a);
+				const FTransform RestT(Inst.BaseRot.Quaternion(), Inst.LocalPos, Inst.BaseScale);
+				H->UpdateInstanceTransform(Idx, RestT, false, false, true);
+				bDirty = true;
+				continue;
+			}
+
+			const float Bend01 = FMath::Clamp(FMath::Sqrt(BendSq) / MaxBend, 0.f, 1.f);
+			FVector Sc = Inst.BaseScale;
+			Sc.Z *= FMath::Lerp(1.f, 1.f - FlattenZ, Bend01);
+			const FQuat Q = ComposeBendRotation(Inst.BaseRot, Inst.BendX, Inst.BendY);
+			H->UpdateInstanceTransform(Idx, FTransform(Q, Inst.LocalPos, Sc), false, false, true);
+			bDirty = true;
+		}
+
+		// 3. Gentle wind sway on a rotating subset of nearby grass instances (never overwrites active bent ones).
+		if (bNearCam && Layer.Kind == EContactFoliageKind::Grass)
+		{
+			const int32 Step = FMath::Max(1, N / 90);
+			const int32 Start = FMath::FloorToInt(WindPhase * 19.f) % Step;
+			for (int32 i = Start; i < N; i += Step)
+			{
+				const FContactFoliageInstance& Inst = Layer.Instances[i];
+				if (Inst.bActive) { continue; }
+				const float WX = Gust + FMath::Sin(WindPhase * 2.1f + i * 0.37f) * 2.6f;
+				const float WY = FMath::Sin(WindPhase * 1.3f + i * 0.19f) * 1.8f;
+				H->UpdateInstanceTransform(i, FTransform(ComposeBendRotation(Inst.BaseRot, WX, WY), Inst.LocalPos, Inst.BaseScale), false, false, true);
+				bDirty = true;
+			}
+		}
+
+		if (bDirty) { H->MarkRenderStateDirty(); }
+	}
+}
+
+void AContactVegetationCell::BlastClearAt(const FVector& Center, float RadiusCm)
+{
+	const FVector LocalCenter = Center - GetActorLocation();
+	const float GrassR2 = RadiusCm * RadiusCm;
+	const float BushR2 = GrassR2 * 0.85f;
+	for (FContactFoliageLayer& Layer : FoliageLayers)
+	{
+		if (Layer.Kind == EContactFoliageKind::TreeFoliage || !Layer.Hism) { continue; }
+		const float R2 = (Layer.Kind == EContactFoliageKind::Grass) ? GrassR2 : BushR2;
+		TArray<int32> Kill;
+		for (int32 i = 0; i < Layer.Instances.Num(); ++i)
+		{
+			if (FVector::DistSquared(Layer.Instances[i].LocalPos, LocalCenter) <= R2) { Kill.Add(i); }
+		}
+		if (Kill.Num() == 0) { continue; }
+		for (int32 k = Kill.Num() - 1; k >= 0; --k)
+		{
+			const int32 Idx = Kill[k];
+			if (Layer.Hism->RemoveInstance(Idx))
+			{
+				Layer.Instances.RemoveAtSwap(Idx);
+			}
+		}
+		// Reset active indices and rebuild spatial buckets to match the swapped HISM slots.
+		Layer.ActiveIndices.Reset();
+		for (int32 i = 0; i < Layer.Instances.Num(); ++i)
+		{
+			if (Layer.Instances[i].bActive) { Layer.ActiveIndices.Add(i); }
+		}
+		Layer.RebuildGrid();
 	}
 }
 
@@ -332,7 +601,7 @@ void UContactVegetationSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	}
 	else if (bRange)
 	{
-		// The range's lanes, building and pads occupy a rectangle; the open ground beyond it gets woods.
+		// Keep trees/bushes/rocks outside the firing range; 3D grass grows on open ground inside it (skipping pads/lanes/building/walls).
 		Populate(20260613, 0.0, 30000.0, [](double, double) { return 0.0; },
 			[](double X, double Y) { return X > -4200.0 && X < 13500.0 && Y > -6500.0 && Y < 7000.0; });
 	}
@@ -342,6 +611,8 @@ int32 UContactVegetationSubsystem::Populate(int32 Seed, double InnerCm, double O
 {
 	UWorld* World = GetWorld();
 	if (!World) { return 0; }
+	bool bTerrainWater = false;
+	for (TActorIterator<AContactTerrainStreamer> It(World); It; ++It) { bTerrainWater = true; break; }
 	constexpr double Cell = 10000.0;
 	const int32 Max = FMath::CeilToInt(OuterCm / Cell);
 	const int32 BaseX = FMath::FloorToInt(Centre.X / Cell), BaseY = FMath::FloorToInt(Centre.Y / Cell);
@@ -373,7 +644,6 @@ int32 UContactVegetationSubsystem::Populate(int32 Seed, double InnerCm, double O
 			auto TryImported = [&](ContactVegetation::EKind Kind, const FTransform& At, int32 InstSeed) -> bool
 			{
 				if (!bUseImportedModels) { return false; }
-				if (Kind == ContactVegetation::EKind::Grass) { return false; }   // lawn is always extruded blades (imported clumps alone look sparse)
 				const FSpeciesList& List = SpeciesFor(Kind);
 				FRandomStream RS(InstSeed);
 				const FSpecies& Sp = GetSpecies(List.Slugs[RS.RandRange(0, List.Slugs.Num() - 1)]);
@@ -381,15 +651,23 @@ int32 UContactVegetationSubsystem::Populate(int32 Seed, double InnerCm, double O
 				float Scale = 1.f;
 				if (List.bNativeScale) { Scale = RS.FRandRange(List.MinH, List.MaxH); }
 				else if (Sp.HeightCm > 10.f) { Scale = RS.FRandRange(List.MinH, List.MaxH) / Sp.HeightCm; }
+				// A bracken fern is naturally about a metre tall and under two metres across. Keep it at that size.
+				if (Sp.Slug == TEXT("bracken-fern")) { Scale = RS.FRandRange(0.4f, 0.7f); }
 				const bool bRock = Kind == ContactVegetation::EKind::Rock;
-				const FRotator Rot(bRock ? RS.FRandRange(-8.f, 8.f) : RS.FRandRange(-2.f, 2.f), RS.FRandRange(0.f, 360.f), bRock ? RS.FRandRange(-8.f, 8.f) : 0.f);
-				const FTransform T(Rot, At.GetLocation(), FVector(Scale));
+				const bool bGrassKind = Kind == ContactVegetation::EKind::Grass;
+				const bool bBushKind = Kind == ContactVegetation::EKind::Bush;
+				const bool bTreeKind = Kind == ContactVegetation::EKind::Deciduous || Kind == ContactVegetation::EKind::Conifer;
+				const FRotator Rot(bRock ? RS.FRandRange(-8.f, 8.f) : RS.FRandRange(-3.f, 3.f), RS.FRandRange(0.f, 360.f), bRock ? RS.FRandRange(-8.f, 8.f) : 0.f);
+				const FTransform T(Rot, At.GetLocation(), bGrassKind ? FVector(Scale * RS.FRandRange(1.1f, 1.75f), Scale * RS.FRandRange(1.1f, 1.75f), Scale * RS.FRandRange(0.75f, 1.35f)) : FVector(Scale));
 				for (int32 m = 0; m < Sp.Meshes.Num(); ++m)
 				{
 					FBucket& B = Buckets.FindOrAdd(Sp.Meshes[m]);
-					B.bSolid = Sp.Solid[m] || bRock;
-					B.bSmall = Kind == ContactVegetation::EKind::Bush;
-					B.bGrass = false;
+					const bool bMeshSolid = !bGrassKind && (Sp.Solid[m] || bRock);
+					B.bSolid = bMeshSolid;
+					B.bSmall = bBushKind || bGrassKind;
+					B.bGrass = bGrassKind;
+					B.bInteractive = !bMeshSolid && (bGrassKind || bBushKind || bTreeKind);
+					B.FoliageKind = bGrassKind ? EContactFoliageKind::Grass : (bBushKind ? EContactFoliageKind::Bush : EContactFoliageKind::TreeFoliage);
 					B.Transforms.Add(T);
 				}
 				++ImportedHere;
@@ -398,13 +676,67 @@ int32 UContactVegetationSubsystem::Populate(int32 Seed, double InnerCm, double O
 			};
 			auto Scatter = [&](ContactVegetation::EKind Kind, int32 N, bool bKeepOutOfInner)
 			{
+				const bool bIsGrass = Kind == ContactVegetation::EKind::Grass;
+				int32 ClusterLeft = 0;
+				double ClusterX = 0.0, ClusterY = 0.0;
 				for (int32 i = 0; i < N; ++i)
 				{
-					const double X = CX * Cell + R.FRandRange(0.f, static_cast<float>(Cell)), Y = CY * Cell + R.FRandRange(0.f, static_cast<float>(Cell));
+					double X, Y;
+					if (bIsGrass && ClusterLeft > 0)
+					{
+						const float Ang = R.FRandRange(0.f, 2.f * PI);
+						const float Rad = R.FRandRange(45.f, 240.f);
+						X = FMath::Clamp(ClusterX + FMath::Cos(Ang) * Rad, CX * Cell + 5.0, (CX + 1) * Cell - 5.0);
+						Y = FMath::Clamp(ClusterY + FMath::Sin(Ang) * Rad, CY * Cell + 5.0, (CY + 1) * Cell - 5.0);
+						--ClusterLeft;
+					}
+					else
+					{
+						X = CX * Cell + R.FRandRange(0.f, static_cast<float>(Cell));
+						Y = CY * Cell + R.FRandRange(0.f, static_cast<float>(Cell));
+						if (bIsGrass && R.FRand() < 0.65f)
+						{
+							ClusterX = X;
+							ClusterY = Y;
+							ClusterLeft = R.RandRange(3, 6);
+						}
+					}
 					const int32 InstSeed = R.RandRange(1, 1 << 24);
-					if (Excluded(X, Y)) { continue; }
+					if (Excluded(X, Y))
+					{
+						// On the two test maps, still allow 3D grass on open lawns while keeping structures, pads, and vehicles clear.
+						if (!bIsGrass || (Seed != 20260613 && Seed != 44001)) { continue; }
+						if (Seed == 20260613)
+						{
+							const bool bRangePads = (X > 1400.0 && X < 14500.0 && FMath::Abs(Y) < 620.0);
+							const bool bRangeSlopes = (X > 400.0 && X < 2650.0 && Y < -1050.0 && Y > -4650.0);
+							const bool bRangeStairs = (X > 400.0 && X < 1350.0 && Y > 1580.0 && Y < 2020.0);
+							const bool bRangeWalls = (X < -650.0 && X > -2200.0 && FMath::Abs(Y) < 320.0);
+							const bool bRangeTable = (X < -450.0 && X > -1150.0 && Y < -950.0 && Y > -1450.0);
+							const bool bRangeBldg = (X < -1900.0 && X > -3100.0 && Y > 2000.0 && Y < 3000.0);
+							const bool bRangeCont = (X > 2600.0 && X < 3400.0 && Y > 2800.0 && Y < 3200.0);
+							const bool bSpawnClear = (FMath::Abs(X) < 350.0 && FMath::Abs(Y) < 350.0);
+							if (bRangePads || bRangeSlopes || bRangeStairs || bRangeWalls || bRangeTable || bRangeBldg || bRangeCont || bSpawnClear) { continue; }
+						}
+						else
+						{
+							const bool bHouse1 = (FMath::Abs(X - 4200.0) < 750.0 && FMath::Abs(Y + 3600.0) < 750.0);
+							const bool bHouse2 = (FMath::Abs(X - 6800.0) < 750.0 && FMath::Abs(Y - 3800.0) < 750.0);
+							const bool bCont = (FMath::Abs(X - 4500.0) < 700.0 && FMath::Abs(Y - 2200.0) < 300.0);
+							const bool bTower = (FMath::Abs(X - 9000.0) < 400.0 && FMath::Abs(Y) < 400.0);
+							const bool bVeh = (FMath::Abs(X + 2600.0) < 450.0 && (FMath::Abs(Y + 2600.0) < 450.0 || FMath::Abs(Y - 2600.0) < 450.0));
+							const bool bSpawn = (FMath::Abs(X + 300.0) < 350.0 && FMath::Abs(Y) < 350.0);
+							if (bHouse1 || bHouse2 || bCont || bTower || bVeh || bSpawn) { continue; }
+						}
+					}
 					if (bKeepOutOfInner && FMath::Sqrt(FMath::Square(X - Centre.X) + FMath::Square(Y - Centre.Y)) < InnerCm) { continue; }
 					const double Z = GroundZ(X, Y);
+					// Nothing grows in a river or lake: skip any spot where the water surface is above the ground.
+					if (bTerrainWater)
+					{
+						double WaterZ = 0.0;
+						if (ContactTerrain::WaterLevelAt(Seed, X, Y, Z, WaterZ) && WaterZ > Z - 5.0) { continue; }
+					}
 					// Keep to ground that is not a steep cliff (rocks excepted).
 					if (Kind != ContactVegetation::EKind::Rock && FMath::Abs(GroundZ(X + 150.0, Y) - Z) > 130.0) { continue; }
 					const FTransform At(FVector(X - Origin.X, Y - Origin.Y, Z - Origin.Z));
@@ -412,6 +744,8 @@ int32 UContactVegetationSubsystem::Populate(int32 Seed, double InnerCm, double O
 					++Count;
 				}
 			};
+			// Lush, naturally clumped 3D grass in nearby cells (culled at 120 m in HISM, no shadow casting for frame rate).
+			const int32 GrassCount = (Dist < 26000.0) ? (bWoods ? FMath::RoundToInt(FMath::Lerp(1200.f, 1750.f, FMath::Clamp(Density, 0.f, 1.f))) : 1050) : 0;
 			if (bWoods)
 			{
 				Scatter(ContactVegetation::EKind::Deciduous, FMath::RoundToInt(5.f * Density), true);
@@ -423,6 +757,81 @@ int32 UContactVegetationSubsystem::Populate(int32 Seed, double InnerCm, double O
 			{
 				Scatter(ContactVegetation::EKind::Bush, FMath::RoundToInt(8.f), false);
 				Scatter(ContactVegetation::EKind::Rock, FMath::RoundToInt(3.f), true);
+			}
+			if (GrassCount > 0) { Scatter(ContactVegetation::EKind::Grass, GrassCount, false); }
+
+			// A carpet of individual grass blades over the grass texture, dense enough that the ground reads as three-dimensional.
+			// Only cells near the people on the map get it, and each patch is culled at 70 m.
+			if (Dist < 12000.0 && bUseImportedModels)
+			{
+				constexpr int32 BladeCount = 9000;   // per 100 m cell: patches about 1.8 m across overlap into a continuous carpet
+				const AContactMapScenery* BladeScenery = AContactMapScenery::Find(World);
+				const FName BladeLayout = BladeScenery ? BladeScenery->Layout : NAME_None;
+				FRandomStream BR(Seed * 6151 + CX * 389 + CY * 7691 + 17);
+				const TCHAR* BladeSlugs[] = { TEXT("grass-blades-a"), TEXT("grass-blades-b"), TEXT("grass-blades-c") };
+				for (int32 i = 0; i < BladeCount; ++i)
+				{
+					const double X = CX * Cell + BR.FRandRange(0.f, static_cast<float>(Cell));
+					const double Y = CY * Cell + BR.FRandRange(0.f, static_cast<float>(Cell));
+					const int32 Which = BR.RandRange(0, 2);
+					const float Yaw = BR.FRandRange(0.f, 360.f);
+					const float Scale = BR.FRandRange(0.85f, 1.3f);
+					const float Lean = BR.FRandRange(-6.f, 6.f);
+					if (BladeLayout != NAME_None && ContactMaps::IsCoveredByStructure(BladeLayout, X, Y)) { continue; }
+					if (Excluded(X, Y) && BladeLayout == NAME_None)
+					{
+						if (Seed != 20260613 && Seed != 44001) { continue; }
+						if (Seed == 20260613)
+						{
+							const bool bRangePads = (X > 1400.0 && X < 14500.0 && FMath::Abs(Y) < 620.0);
+							const bool bRangeSlopes = (X > 400.0 && X < 2650.0 && Y < -1050.0 && Y > -4650.0);
+							const bool bRangeStairs = (X > 400.0 && X < 1350.0 && Y > 1580.0 && Y < 2020.0);
+							const bool bRangeWalls = (X < -650.0 && X > -2200.0 && FMath::Abs(Y) < 320.0);
+							const bool bRangeTable = (X < -450.0 && X > -1150.0 && Y < -950.0 && Y > -1450.0);
+							const bool bRangeBldg = (X < -1900.0 && X > -3100.0 && Y > 2000.0 && Y < 3000.0);
+							const bool bRangeCont = (X > 2600.0 && X < 3400.0 && Y > 2800.0 && Y < 3200.0);
+							const bool bSpawnClear = (FMath::Abs(X) < 350.0 && FMath::Abs(Y) < 350.0);
+							if (bRangePads || bRangeSlopes || bRangeStairs || bRangeWalls || bRangeTable || bRangeBldg || bRangeCont || bSpawnClear) { continue; }
+						}
+						else
+						{
+							const bool bHouse1 = (FMath::Abs(X - 4200.0) < 750.0 && FMath::Abs(Y + 3600.0) < 750.0);
+							const bool bHouse2 = (FMath::Abs(X - 6800.0) < 750.0 && FMath::Abs(Y - 3800.0) < 750.0);
+							const bool bCont = (FMath::Abs(X - 4500.0) < 700.0 && FMath::Abs(Y - 2200.0) < 300.0);
+							const bool bTower = (FMath::Abs(X - 9000.0) < 400.0 && FMath::Abs(Y) < 400.0);
+							const bool bVeh = (FMath::Abs(X + 2600.0) < 450.0 && (FMath::Abs(Y + 2600.0) < 450.0 || FMath::Abs(Y - 2600.0) < 450.0));
+							const bool bSpawn = (FMath::Abs(X + 300.0) < 350.0 && FMath::Abs(Y) < 350.0);
+							if (bHouse1 || bHouse2 || bCont || bTower || bVeh || bSpawn) { continue; }
+						}
+					}
+					const double Z = GroundZ(X, Y);
+					if (bTerrainWater)
+					{
+						double WaterZ = 0.0;
+						if (ContactTerrain::WaterLevelAt(Seed, X, Y, Z, WaterZ) && WaterZ > Z - 5.0) { continue; }
+						const FVector N = ContactTerrain::NormalAt(Seed, X, Y);
+						const ContactTerrain::FLayers L = ContactTerrain::LayersAt(Seed, X, Y, N, Z);
+						// Blades grow on grass and on the soil patches mixed into it. Bare rock and mud stay clear.
+						if (L.Dominant == EContactSurface::Stone || L.Dominant == EContactSurface::Mud || L.Dominant == EContactSurface::ShallowWater || L.Rock > 0.5f) { continue; }
+					}
+					if (FMath::Abs(GroundZ(X + 150.0, Y) - Z) > 130.0) { continue; }
+					const FSpecies& Sp = GetSpecies(BladeSlugs[Which]);
+					if (!Sp.bLoaded) { continue; }
+					const FTransform T(FRotator(Lean, Yaw, Lean * 0.5f), FVector(X - Origin.X, Y - Origin.Y, Z - Origin.Z - 1.0),
+						FVector(Scale, Scale, Scale * BR.FRandRange(0.8f, 1.15f)));
+					for (UStaticMesh* M : Sp.Meshes)
+					{
+						FBucket& B = Buckets.FindOrAdd(M);
+						B.bSolid = false;
+						B.bSmall = true;
+						B.bGrass = true;
+						B.bInteractive = false;
+						B.FoliageKind = EContactFoliageKind::Grass;
+						B.Transforms.Add(T);
+					}
+					++Count;
+					++ImportedHere;
+				}
 			}
 			if (Count == 0) { continue; }
 
@@ -436,17 +845,36 @@ int32 UContactVegetationSubsystem::Populate(int32 Seed, double InnerCm, double O
 				UHierarchicalInstancedStaticMeshComponent* H = NewObject<UHierarchicalInstancedStaticMeshComponent>(A);
 				H->SetStaticMesh(Pair.Key);
 				H->SetupAttachment(A->Mesh);
-				H->SetMobility(Pair.Value.bGrass ? EComponentMobility::Movable : EComponentMobility::Static);
-				H->SetCastShadow(true);
+				H->SetMobility(Pair.Value.bInteractive ? EComponentMobility::Movable : EComponentMobility::Static);
+				H->SetCastShadow(!Pair.Value.bGrass);
+				H->bAffectDistanceFieldLighting = !Pair.Value.bSmall;
+				H->bAffectDynamicIndirectLighting = !Pair.Value.bGrass;
+				if (Pair.Value.bInteractive && !Pair.Value.bGrass) { H->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static; }
 				H->SetGenerateOverlapEvents(false);
 				H->SetCollisionEnabled(Pair.Value.bSolid ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 				H->SetCollisionResponseToAllChannels(ECR_Block);
-				if (Pair.Value.bSmall) { H->SetCullDistances(0, Pair.Value.bGrass ? 9000 : 14000); }
+				if (Pair.Value.bSmall) { H->SetCullDistances(0, Pair.Value.bGrass ? 12000 : 14000); }
 				H->RegisterComponent();
 				H->AddInstances(Pair.Value.Transforms, false, false);
 				if (Pair.Value.bGrass) { A->GrassHisms.Add(H); }
+				if (Pair.Value.bInteractive)
+				{
+					FContactFoliageLayer& Layer = A->FoliageLayers.AddDefaulted_GetRef();
+					Layer.Hism = H;
+					Layer.Kind = Pair.Value.FoliageKind;
+					Layer.Instances.Reserve(Pair.Value.Transforms.Num());
+					for (const FTransform& T : Pair.Value.Transforms)
+					{
+						FContactFoliageInstance Inst;
+						Inst.LocalPos = T.GetLocation();
+						Inst.BaseRot = T.Rotator();
+						Inst.BaseScale = T.GetScale3D();
+						Layer.Instances.Add(Inst);
+					}
+					Layer.RebuildGrid();
+				}
 			}
-			if (A->GrassHisms.Num() > 0)
+			if (A->FoliageLayers.Num() > 0)
 			{
 				A->WindPhase = R.FRandRange(0.f, 100.f);
 				A->SetActorTickEnabled(true);
@@ -492,38 +920,8 @@ void UContactVegetationSubsystem::BlastClear(const FVector& Center, float Radius
 {
 	UWorld* World = GetWorld();
 	if (!World || RadiusCm < 10.f) { return; }
-	const float R2 = RadiusCm * RadiusCm;
 	for (AContactVegetationCell* A : Cells)
 	{
-		if (!A) { continue; }
-		for (UHierarchicalInstancedStaticMeshComponent* H : A->GrassHisms)
-		{
-			if (!H) { continue; }
-			TArray<int32> Kill;
-			const int32 N = H->GetInstanceCount();
-			for (int32 i = 0; i < N; ++i)
-			{
-				FTransform T;
-				if (!H->GetInstanceTransform(i, T, true)) { continue; }
-				if (FVector::DistSquared(T.GetLocation(), Center) <= R2) { Kill.Add(i); }
-			}
-			for (int32 k = Kill.Num() - 1; k >= 0; --k) { H->RemoveInstance(Kill[k]); }
-		}
-		// Bushes / ferns living on non-grass HISMs: strip anything small and leafy near the blast.
-		TArray<UHierarchicalInstancedStaticMeshComponent*> Hisms;
-		A->GetComponents<UHierarchicalInstancedStaticMeshComponent>(Hisms);
-		for (UHierarchicalInstancedStaticMeshComponent* H : Hisms)
-		{
-			if (!H || A->GrassHisms.Contains(H) || H->GetCollisionEnabled() != ECollisionEnabled::NoCollision) { continue; }
-			TArray<int32> Kill;
-			const int32 N = H->GetInstanceCount();
-			for (int32 i = 0; i < N; ++i)
-			{
-				FTransform T;
-				if (!H->GetInstanceTransform(i, T, true)) { continue; }
-				if (FVector::DistSquared(T.GetLocation(), Center) <= R2 * 0.85f) { Kill.Add(i); }
-			}
-			for (int32 k = Kill.Num() - 1; k >= 0; --k) { H->RemoveInstance(Kill[k]); }
-		}
+		if (A) { A->BlastClearAt(Center, RadiusCm); }
 	}
 }

@@ -68,6 +68,9 @@ namespace ContactMaps
 
 	/** True where vegetation must not grow: under any piece, vehicle or start area of the layout. */
 	CONTACTSYSTEMS_API bool IsReserved(FName Id, double X, double Y);
+
+	/** True under any piece, vehicle or road of the layout. Open ground in the start areas is allowed, so grass blades can cover it. */
+	CONTACTSYSTEMS_API bool IsCoveredByStructure(FName Id, double X, double Y);
 }
 
 /** Placed once in a scenery level. Builds the layout on the server (models and vehicles replicate) and shapes the weather on every machine. */
