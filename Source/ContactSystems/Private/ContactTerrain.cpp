@@ -80,6 +80,16 @@ namespace ContactTerrain
 			TArray<FSiteG> Sites;
 			TArray<FSeg> Segs;
 			TArray<FWater> Waters;
+			TArray<ContactMaps::FBerm> Berms;
+			TArray<ContactMaps::FBerm> Pits;
+			TArray<ContactMaps::FPool> Ponds, Muds;
+			static double FromLine(const FVector2D& A, const FVector2D& B, double X, double Y)
+			{
+				const FVector2D AB = B - A, AP = FVector2D(X, Y) - A;
+				return FVector2D::Distance(FVector2D(X, Y), A + AB * FMath::Clamp(FVector2D::DotProduct(AP, AB) / FMath::Max(AB.SizeSquared(), 1.0), 0.0, 1.0));
+			}
+			bool IsMud(double X, double Y) const { for (const ContactMaps::FPool& P : Muds) { if (FromLine(P.A, P.B, X, Y) < P.HalfW) { return true; } } return false; }
+			TArray<ContactMaps::FRoad> Dirt;   // yards of packed earth, painted into the ground
 			TMap<int64, TArray<int32>> Grid;
 			TMap<int64, TArray<int32>> WaterGrid;
 			static constexpr double CellCm = 12000.0;
@@ -110,6 +120,21 @@ namespace ContactTerrain
 					}
 				}
 				return Dig;
+			}
+
+			/** How worn to bare earth the ground is at (X, Y): 1 inside a yard, fading out over a few metres past its edge. */
+			double DirtAt(double X, double Y) const
+			{
+				double Worn = 0.0;
+				for (const ContactMaps::FRoad& R : Dirt)
+				{
+					const FVector2D Along = (R.B - R.A).GetSafeNormal(), From = FVector2D(X, Y) - (R.A + R.B) * 0.5;
+					const double U = FMath::Abs(FVector2D::DotProduct(From, Along)) - FVector2D::Distance(R.A, R.B) * 0.5;
+					const double V = FMath::Abs(FVector2D::CrossProduct(Along, From)) - R.Width * 0.5;
+					const double Outside = FVector2D(FMath::Max(U, 0.0), FMath::Max(V, 0.0)).Size();
+					Worn = FMath::Max(Worn, 1.0 - Smooth(0.0, 700.0, Outside));
+				}
+				return Worn;
 			}
 
 			double Apply(double X, double Y, double H) const
@@ -146,7 +171,18 @@ namespace ContactTerrain
 					const double T = 1.0 - Smooth(S.Flat, S.Flat + S.Blend, D);
 					H = FMath::Lerp(H, S.Z, T);
 				}
-				return H;
+				// Banks of earth stand on the finished ground; where two meet the higher one wins, so a corner is not a double-height lump.
+				double Bank = 0.0;
+				for (const ContactMaps::FBerm& W : Berms)
+				{
+					const FVector2D AB = W.B - W.A, AP = FVector2D(X, Y) - W.A;
+					const double U = FMath::Clamp(FVector2D::DotProduct(AP, AB) / FMath::Max(AB.SizeSquared(), 1.0), 0.0, 1.0);
+					const double D = FVector2D::Distance(FVector2D(X, Y), W.A + AB * U);
+					Bank = FMath::Max(Bank, W.Height * (1.0 - Smooth(W.CrestHalfWidth, W.CrestHalfWidth + W.SlopeWidth, D)));
+				}
+				double Dug = 0.0;
+				for (const ContactMaps::FBerm& W : Pits) { Dug = FMath::Max(Dug, W.Height * (1.0 - Smooth(W.CrestHalfWidth, W.CrestHalfWidth + W.SlopeWidth, FromLine(W.A, W.B, X, Y)))); }
+				return H + Bank - Dug;
 			}
 		};
 
@@ -161,15 +197,19 @@ namespace ContactTerrain
 				{
 					if (!Info.bScenery) { continue; }
 					const ContactMaps::FLayout& L = ContactMaps::GetLayout(Info.Id);
-					if (!L.bMassive) { continue; }
+					if (!L.bMassive && L.Sites.Num() == 0) { continue; }   // a small map is only graded when it asks for levelled ground
 					TSharedPtr<FFeatures> F = MakeShared<FFeatures>();
 					F->Relief = L.Relief;
 					const int32 S = Info.TerrainSeed;
 					auto Base = [&](double X, double Y) { return RawHeight(S, X, Y) * F->Relief; };
 					for (const ContactMaps::FSite& Site : L.Sites)
 					{
-						F->Sites.Add({ Site.At, Site.FlatRadius, Site.BlendRadius, Base(Site.At.X, Site.At.Y) });
+						// The models of a small map stand at Z = 0, so its ground is levelled to exactly that.
+						F->Sites.Add({ Site.At, Site.FlatRadius, Site.BlendRadius, L.bMassive ? Base(Site.At.X, Site.At.Y) : 0.0 });
 					}
+					F->Berms = L.Berms;
+					F->Pits = L.Pits; F->Ponds = L.Ponds; F->Muds = L.Muds;
+					for (const ContactMaps::FRoad& R : L.Roads) { if (R.bDirt) { F->Dirt.Add(R); } }
 					// Sites whose flat ground touches (an airfield is several of them end to end) share one level, or the strip would have a step in it.
 					{
 						TArray<int32> Group; for (int32 i = 0; i < F->Sites.Num(); ++i) { Group.Add(i); }
@@ -388,6 +428,10 @@ namespace ContactTerrain
 		// Suppress water inside levelled bases/airfields so flat sites never flood.
 		if (F)
 		{
+			for (const ContactMaps::FPool& P : F->Ponds)
+			{
+				if (FFeatures::FromLine(P.A, P.B, X, Y) < P.HalfW && P.Level > TerrainH - 120.0) { OutWaterZ = P.Level; return true; }
+			}
 			for (const FFeatures::FSiteG& S : F->Sites)
 			{
 				const double D = FVector2D::Distance(FVector2D(X, Y), S.C);
@@ -533,11 +577,18 @@ namespace ContactTerrain
 		float Soil = static_cast<float>(FMath::Clamp(Smooth(0.55, 0.72, Patch) * 0.85 + Low * 0.55 + Smooth(0.05, 0.14, Slope) * 0.4 + Smooth(0.65, 0.85, Fine) * 0.25 + Wet * 0.55, 0.0, 1.0));
 		float Grass = FMath::Max(0.f, 1.f - Soil * 0.85f) * (1.f - Rock) * (1.f - Wet * 0.85f);
 		Soil *= (1.f - Rock);
+		if (const FFeatures* F = FeaturesFor(Seed); F && F->Dirt.Num() > 0)
+		{
+			const float Worn = static_cast<float>(F->DirtAt(X, Y));
+			Grass *= 1.f - Worn;
+			Soil = FMath::Lerp(Soil, 1.f, Worn);
+		}
 		FLayers L{ Grass, Soil, Rock, EContactSurface::Grass };
 		double WaterZ = 0.0;
 		const bool bInWater = WaterLevelAt(Seed, X, Y, Height, WaterZ) && WaterZ > Height - 2.0;
 		// ShallowWater surface sound only triggers where visible water is actually present.
 		if (bInWater && Rock < 0.45f) { L.Dominant = EContactSurface::ShallowWater; }
+		else if (const FFeatures* Muddy = FeaturesFor(Seed); Muddy && Muddy->IsMud(X, Y)) { L.Dominant = EContactSurface::Mud; }
 		else if (Wet > 0.55f && Rock < 0.35f) { L.Dominant = EContactSurface::Mud; }
 		else if (Rock >= Grass && Rock >= Soil) { L.Dominant = EContactSurface::Stone; }
 		else if (Soil > Grass) { L.Dominant = EContactSurface::Soil; }

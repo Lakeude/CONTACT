@@ -24,6 +24,7 @@ namespace ContactVehicles
 				S.bComGiven = true; S.ComNudgeCm = FVector(10.f, 0.f, -20.f);
 				S.Seats = { FVector(12.f, -44.f, 144.f), FVector(12.f, 44.f, 144.f), FVector(-58.f, -48.f, 144.f), FVector(-58.f, 48.f, 144.f) };
 				S.EyeCm = FVector(38.f, -44.f, 178.f);
+				S.ArmourJ = 4000.f; S.HullJ = 400000.f; S.BlastLossPerMJ = 0.12f;
 				V.Add(S);
 			}
 			{
@@ -62,6 +63,8 @@ namespace ContactVehicles
 				S.IdleRpm = 700.f; S.RedlineRpm = 2800.f; S.TrackSpeedMS = 18.f; S.YawRateDegS = 32.f; S.TyreFriction = 1.0f; S.DragCdA = 7.f; S.TrackTractionN = 0.f; S.ClearanceCm = 50.f; S.ExitSideCm = 280.f;
 				S.Seats = { FVector(229, 66, 150), FVector(-172, 70, 255), FVector(-185, -72, 245) };
 				S.EyeCm = FVector(245.f, 66.f, 205.f);
+				S.ArmourJ = 1.0e6f; S.HullJ = 1.2e7f; S.BlastLossPerMJ = 0.045f; S.bEngineFront = false;
+				S.GunName = TEXT("120 mm"); S.GunReloadS = 6.f; S.GunRounds = 40; S.GunVelocityMS = 1500.f; S.GunRoundJ = 8.0e6f; S.GunBlastJ = 8.4e6f; S.GunLengthCm = 480.f;
 				V.Add(S);
 			}
 			{
@@ -70,6 +73,8 @@ namespace ContactVehicles
 				S.Seats = { FVector(177, -55, 172), FVector(-35, 40, 250), FVector(-35, -40, 250),
 					FVector(-150, -70, 160), FVector(-150, 70, 160), FVector(-250, -70, 160), FVector(-250, 70, 160) };
 				S.EyeCm = FVector(190.f, -55.f, 215.f);
+				S.ArmourJ = 30000.f; S.HullJ = 1.5e6f; S.BlastLossPerMJ = 0.07f;
+				S.GunName = TEXT("25 mm"); S.GunReloadS = 0.3f; S.GunRounds = 300; S.GunVelocityMS = 1100.f; S.GunRoundJ = 110000.f; S.GunBlastJ = 0.12e6f; S.GunLengthCm = 220.f;
 				V.Add(S);
 			}
 			{

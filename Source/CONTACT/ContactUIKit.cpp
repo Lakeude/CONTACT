@@ -935,6 +935,30 @@ int32 SCarInstruments::OnPaint(const FPaintArgs& Args, const FGeometry& G, const
 	Lamp(P.X + PanelW - 140.f * K, TEXT("OIL"), false, Amber);
 	Lamp(P.X + PanelW - 78.f * K, bWreck ? TEXT("FAULT") : TEXT("OK"), !bWreck, bWreck ? Red : Green);
 
+	// Above the panel: any part that has been hit, and the gun.
+	float LineY = P.Y - 22.f * K;
+	FString Hurt;
+	bool bOut = false;
+	for (int32 i = 1; i < static_cast<int32>(EContactVehiclePart::Count); ++i)
+	{
+		const EContactVehiclePart Part = static_cast<EContactVehiclePart>(i);
+		const float H = V->GetPartHealth(Part);
+		if (H > 0.95f) { continue; }
+		bOut |= H <= 0.f;
+		Hurt += FString::Printf(TEXT("%s%s %s"), Hurt.IsEmpty() ? TEXT("") : TEXT("   "), *FString(V->PartName(Part)).ToUpper(), H <= 0.f ? TEXT("OUT") : *FString::Printf(TEXT("%d%%"), FMath::RoundToInt(H * 100.f)));
+	}
+	if (!Hurt.IsEmpty()) { PutText(Out, L + 2, G, FVector2f(P.X, LineY), Hurt, F13, bOut ? Red : Amber); LineY -= 22.f * K; }
+	if (V->HasGun())
+	{
+		const bool bReady = V->GetGunReady() >= 1.f, bOn = V->IsGunOnTarget();
+		const FString State = V->GetPartHealth(EContactVehiclePart::Turret) <= 0.f ? TEXT("TURRET OUT") : (V->GetGunRounds() <= 0 ? TEXT("EMPTY") : (!bReady ? TEXT("LOADING") : (bOn ? TEXT("READY") : TEXT("TURNING"))));
+		PutText(Out, L + 2, G, FVector2f(P.X, LineY), FString::Printf(TEXT("%s   %d ROUNDS   %s"), V->GetSpec().GunName, V->GetGunRounds(), *State), F13, bReady && bOn ? Green : Amber);
+		const FVector2f C(S.X * 0.5f, S.Y * 0.5f);
+		const FLinearColor Mark = bReady && bOn ? Green : Dim;
+		for (const float Dx : { -1.f, 1.f }) { PutLine(Out, L + 2, G, C + FVector2f(Dx * 8.f * K, 0.f), C + FVector2f(Dx * 22.f * K, 0.f), Mark, 1.6f * K); }
+		PutLine(Out, L + 2, G, C + FVector2f(0.f, 8.f * K), C + FVector2f(0.f, 22.f * K), Mark, 1.6f * K);
+	}
+
 	const float Air = V->GetAirframeHealth();
 	if (Air < 0.95f)
 	{

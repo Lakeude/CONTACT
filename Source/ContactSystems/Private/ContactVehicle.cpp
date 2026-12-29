@@ -116,6 +116,8 @@ void AContactVehicle::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AContactVehicle, bEngineRequested);
 	DOREPLIFETIME(AContactVehicle, AirframeHealth);
 	DOREPLIFETIME(AContactVehicle, RotorHealth);
+	DOREPLIFETIME(AContactVehicle, PartHealth);
+	DOREPLIFETIME_CONDITION(AContactVehicle, GunRounds, COND_OwnerOnly);
 	DOREPLIFETIME(AContactVehicle, BuildCargo);
 	DOREPLIFETIME(AContactVehicle, AmmoCargo);
 	DOREPLIFETIME(AContactVehicle, FuelCargo);
@@ -240,6 +242,7 @@ void AContactVehicle::BeginPlay()
 	Super::BeginPlay();
 	ApplySpec();
 	SpawnXform = GetActorTransform();
+	RearmGun();
 	if (HasAuthority() && BuildCargo == 0 && AmmoCargo == 0)
 	{
 		ContactBuild::DefaultCargo(VehicleSlug, BuildCargo, AmmoCargo);
@@ -925,7 +928,8 @@ void AContactVehicle::DamageHelicopter(float AirframeLoss, float RotorLoss)
 
 void AContactVehicle::RespawnHelicopter()
 {
-	if (!HasAuthority() || !Spec || Spec->Kind != EKind::Helicopter) { return; }
+	if (!HasAuthority() || !Spec || Spec->Kind == EKind::Aircraft) { return; }
+	RestoreCondition();
 	for (int32 i = 0; i < SeatCount; ++i)
 	{
 		if (AContactCharacter* C = Seats[i]) { Exit(C); }
@@ -946,7 +950,7 @@ void AContactVehicle::RespawnHelicopter()
 		Chassis->SetPhysicsLinearVelocity(FVector::ZeroVector);
 		Chassis->SetPhysicsAngularVelocityInRadians(FVector::ZeroVector);
 	}
-	UE_LOG(LogContact, Display, TEXT("HELI %s: respawned after wreck"), *GetNameSafe(this));
+	UE_LOG(LogContact, Display, TEXT("VEHICLE %s: respawned after wreck"), *GetNameSafe(this));
 }
 
 void AContactVehicle::MulticastHeliEvent_Implementation(uint8 Kind, FVector Where, float Magnitude)
@@ -1026,6 +1030,17 @@ void AContactVehicle::UpdateEffects(float Dt)
 		return;
 	}
 	// Ground vehicles: a rolling vehicle throws up what is on the ground behind its wheels.
+	if (Spec->Kind == EKind::Wheeled || Spec->Kind == EKind::Tracked)
+	{
+		const FVector Deck = GetActorTransform().TransformPosition(FVector(Geo.BoxHalf.X * (Spec->bEngineFront ? 0.7f : -0.7f), 0.f, Geo.BoxHalf.Z));
+		const float Sound = GetPartHealth(EContactVehiclePart::Engine);
+		if (IsWrecked()) { Fx->Burning(Deck, 1.f, Dt); }
+		else if (Sound < 0.6f && (PartSmokeAccum += Dt * FMath::Lerp(12.f, 3.f, Sound / 0.6f)) >= 1.f)
+		{
+			PartSmokeAccum = 0.f;
+			Fx->Smoke(Deck, Velocity * 0.5f + FVector(0.f, 0.f, 110.f), 55.f, 2.6f, FLinearColor(0.12f, 0.12f, 0.12f), 0.6f);
+		}
+	}
 	const float SpeedMS = static_cast<float>(Velocity.Size() * 0.01);
 	if (SpeedMS < 4.f || (Spec->Kind != EKind::Wheeled && Spec->Kind != EKind::Tracked)) { return; }
 	WheelDustAccum += Dt * FMath::Clamp(SpeedMS * 1.2f, 0.f, 30.f);
@@ -1196,7 +1211,7 @@ void AContactVehicle::UpdateCameras(float Dt)
 		// turret toward the look direction at a limited rate
 		const float Want = FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, CR.Yaw);
 		const float Cur = TurretYawDeg;
-		TurretYawDeg = Cur + FMath::Clamp(FMath::FindDeltaAngleDegrees(Cur, Want), -Spec->TurretTurnDegS * Dt, Spec->TurretTurnDegS * Dt);
+		if (GetPartHealth(EContactVehiclePart::Turret) > 0.f) { TurretYawDeg = Cur + FMath::Clamp(FMath::FindDeltaAngleDegrees(Cur, Want), -Spec->TurretTurnDegS * Dt, Spec->TurretTurnDegS * Dt); }
 		GunPitchDeg = FMath::FInterpTo(GunPitchDeg, FMath::Clamp(CR.Pitch, -8.f, 18.f), Dt, 4.f);
 	}
 }

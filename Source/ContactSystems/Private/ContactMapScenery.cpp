@@ -6,6 +6,7 @@
 #include "ContactProcBuilding.h"
 #include "ContactVehicle.h"
 #include "ContactTestDummy.h"
+#include "ContactTrainingRange.h"
 #include "ContactWeather.h"
 #include "ContactTerrain.h"
 #include "ContactFactions.h"
@@ -34,12 +35,14 @@ namespace ContactMaps
 				FMapInfo M; M.Id = FName(Id); M.Title = Title; M.Blurb = Blurb; M.Path = Path; M.bScenery = bScenery; M.bTest = bTest; M.TerrainSeed = Seed;
 				T.Add(M);
 			};
-			Add(TEXT("range"), TEXT("Training range"), TEXT("Flat firing lanes, a building to clear, plates and a driving pad."), TEXT("/Game/Maps/L_TestRange"), false, false, 0);
+			Add(TEXT("range"), TEXT("Developer range"), TEXT("Flat firing lanes, a building to clear, plates and a driving pad."), TEXT("/Game/Maps/L_TestRange"), false, false, 0);
 			Add(TEXT("wilderness"), TEXT("Wilderness"), TEXT("Open streamed terrain and woods with a forward base. Nothing else."), TEXT("/Game/Maps/L_Wilderness"), false, false, 20260612);
 			Add(TEXT("village"), TEXT("Kestrel Ridge"), TEXT("A farming village strung along one road. Houses, a school, barns. Cool morning."), TEXT("/Game/Maps/L_Kestrel"), true, false, 71011);
 			Add(TEXT("industrial"), TEXT("Port Harrow"), TEXT("A container port and factory yard. Long sight lines, tight alleys. Late afternoon."), TEXT("/Game/Maps/L_Harrow"), true, false, 14093);
 			Add(TEXT("town"), TEXT("Hollow Town"), TEXT("Apartment blocks, a hospital and a school around a crossroads. Rain."), TEXT("/Game/Maps/L_Hollow"), true, false, 90517);
 			Add(TEXT("test"), TEXT("TEST"), TEXT("Developer sandbox: unarmed, non-combatant dummies to test face blur, the lens and the body. No weapons are used on them."), TEXT("/Game/Maps/L_Test"), true, true, 44001);
+			Add(TEXT("training"), TEXT("Training Range"), TEXT("A military base to practise on alone: no enemies, no timer, no tickets."), TEXT("/Game/Maps/L_Training"), true, false, 52077);
+			T.Last().bTraining = true;
 			return T;
 		}();
 		return Table;
@@ -439,6 +442,69 @@ namespace ContactMaps
 			}
 			return L;
 		}
+
+		/**
+		 * The Training Range: an 800 x 600 m base inside earth berms. +X is downrange. The spawn yard is at the rear, the firing line at X = -24000,
+		 * and the 600 m mark (X = 36000) falls just short of the backstop. Not a massive map, so it has no capture points, tickets or timer.
+		 * The armory, water tower, flags and direction board are built by AContactTrainingRange.
+		 */
+		FLayout MakeTraining()
+		{
+			FLayout L; L.Id = TEXT("training"); L.StartX = -29500.f; L.bSharedStart = true;
+			L.ClearHalf = FVector2D(43000.0, 33000.0);
+			FBuild B{ L };
+			B.Site(TEXT("Training Range"), 0.0, 0.0, 52000.0, 30000.0);
+
+			// Earth: a 9 m backstop downrange, 4 m banks on the other three sides, and a gap at the rear for the gate.
+			L.Berms.Add({ FVector2D(39500.0, -29500.0), FVector2D(39500.0, 29500.0), 900.f, 250.f, 2600.f });
+			for (const double Y : { -29500.0, 29500.0 }) { L.Berms.Add({ FVector2D(-39500.0, Y), FVector2D(39500.0, Y), 400.f, 150.f, 1200.f }); }
+			L.Berms.Add({ FVector2D(-39500.0, -29500.0), FVector2D(-39500.0, -2250.0), 400.f, 150.f, 1200.f });
+			L.Berms.Add({ FVector2D(-39500.0, 2250.0), FVector2D(-39500.0, 29500.0), 400.f, 150.f, 1200.f });
+
+			// The marksman hill, left of the lanes. The vehicle course at the right rear: two ramps, a mud run, and a ford with 80 cm of water in it.
+			L.Berms.Add({ FVector2D(-20500.0, -19800.0), FVector2D(-20500.0, -18200.0), 900.f, 500.f, 3000.f });
+			L.Berms.Add({ FVector2D(-30000.0, 17800.0), FVector2D(-30000.0, 19200.0), 200.f, 150.f, 900.f });
+			L.Berms.Add({ FVector2D(-33000.0, 17800.0), FVector2D(-33000.0, 19200.0), 300.f, 150.f, 950.f });
+			L.Muds.Add({ FVector2D(-35500.0, 20900.0), FVector2D(-35500.0, 23300.0), 450.f });
+			L.Pits.Add({ FVector2D(-32600.0, 25500.0), FVector2D(-31400.0, 25500.0), 110.f, 380.f, 700.f });
+			L.Ponds.Add({ FVector2D(-32600.0, 25500.0), FVector2D(-31400.0, 25500.0), 1100.f, -28.f });
+
+			// Packed dirt yard, the gravel road in from the gate, the gravel road behind the firing line, and the vehicle park.
+			B.Road(-34500.0, 0.0, -25700.0, 0.0, 13000.0, false); L.Roads.Last().bDirt = true;
+			B.Road(-46000.0, 0.0, -34750.0, 0.0, 700.0, false);
+			B.Road(-25000.0, -26000.0, -25000.0, 26000.0, 700.0, false);
+			B.Road(-38000.0, 4000.0, -34350.0, 4000.0, 2800.0, false); L.Roads.Last().bDirt = true;
+
+			// The gate.
+			B.AddCentred(TEXT("sandbag-firing-position"), -38600.0, -750.0, 180.0);
+			B.AddCentred(TEXT("concrete-block-barricade"), -37400.0, 650.0, 90.0);
+			B.AddCentred(TEXT("concrete-block-barricade"), -36800.0, -650.0, 90.0);
+			B.AddCentred(TEXT("military-guard-tower"), -37000.0, -2100.0, 180.0);
+
+			// The camp down the right-hand side of the yard and behind it.
+			B.AddCentred(TEXT("camouflage-net-on-poles"), -31800.0, 4600.0, 0.0);
+			B.AddCentred(TEXT("camouflage-net-on-poles"), -31000.0, 4600.0, 0.0);
+			for (int32 i = 0; i < 4; ++i) { B.AddCentred(TEXT("camping-tent"), -33600.0 + i * 350.0, -5700.0, i % 2 ? 4.0 : -3.0); }
+			B.AddCentred(TEXT("shipping-container-40ft"), -32400.0, 6000.0, 0.0);
+			B.AddCentred(TEXT("shipping-container-40ft"), -31000.0, 6000.0, 0.0);
+			B.AddCentred(TEXT("shipping-container-40ft"), -29000.0, 6000.0, 4.0);
+			B.AddCentred(TEXT("radio-mast-camp"), -35800.0, -8200.0, 0.0);
+			B.AddCentred(TEXT("warehouse"), -34500.0, 12500.0, 90.0);
+			for (const double X : { -30000.0, -29840.0, -29680.0 }) { B.AddCentred(TEXT("wooden-pallet"), X, 5200.0, 0.0, false); }
+			B.AddCentred(TEXT("pine-supply-crate"), -28000.0, 5500.0, 12.0);
+			B.AddCentred(TEXT("pine-supply-crate"), -27880.0, 5380.0, -8.0);
+			B.AddCentred(TEXT("tyre-barrier"), -34600.0, 5900.0, 90.0);
+
+			// The firing line: sandbags to rest a rifle on, with the control tower behind them.
+			for (int32 i = 0; i < 12; ++i) { B.AddCentred(TEXT("sandbag-wall-straight"), -23900.0, -5500.0 + i * 1000.0, 0.0); }
+			B.AddCentred(TEXT("military-guard-tower"), -26000.0, 8600.0, 0.0);
+			for (const double Y : { -28000.0, 28000.0 }) { B.AddCentred(TEXT("wooden-palisade-watchtower"), -37200.0, Y * 0.95, 0.0); }
+
+			B.Ride(TEXT("offroad-4x4"), -36500.0, 3100.0, 0.0);
+			B.Ride(TEXT("pickup-truck"), -36500.0, 4000.0, 0.0);
+			B.Ride(TEXT("military-utility-vehicle"), -36500.0, 4900.0, 0.0);
+			return L;
+		}
 	}
 
 	namespace
@@ -539,23 +605,25 @@ namespace ContactMaps
 
 	const FLayout& GetLayout(FName Id)
 	{
-		static TMap<FName, FLayout> Cache;
-		if (FLayout* Found = Cache.Find(Id)) { return *Found; }
+		// Held by pointer: callers keep the reference while other layouts are still being added, and a growing map moves its values.
+		static TMap<FName, TUniquePtr<FLayout>> Cache;
+		if (const TUniquePtr<FLayout>* Found = Cache.Find(Id)) { return **Found; }
 		FLayout L;
 		if (Id == TEXT("village")) { L = MakeVillage(); }
 		else if (Id == TEXT("industrial")) { L = MakeIndustrial(); }
 		else if (Id == TEXT("town")) { L = MakeTown(); }
-		else if (Id == TEXT("test")) { L = MakeTest(); }
+		else if (Id == TEXT("test")) { L = MakeTest(); L.bSharedStart = true; }
+		else if (Id == TEXT("training")) { L = MakeTraining(); }
 		else { static const FLayout Empty; return Empty; }
 		if (L.bMassive) { SpreadLayout(L, 10.0); }
-		return Cache.Add(Id, MoveTemp(L));
+		return *Cache.Add(Id, MakeUnique<FLayout>(MoveTemp(L)));
 	}
 
 	TArray<FTransform> StartsFor(FName Id, int32 Side)
 	{
 		const FLayout& L = GetLayout(Id);
 		TArray<FTransform> Out;
-		const bool bShared = Id == TEXT("test");
+		const bool bShared = L.bSharedStart;
 		const double X = bShared ? L.StartX : (Side == 0 ? -L.StartX : L.StartX);
 		const double Yaw = bShared ? 0.0 : (Side == 0 ? 0.0 : 180.0);
 		const FMapInfo* Info = FindMap(Id);
@@ -573,6 +641,7 @@ namespace ContactMaps
 	{
 		const FLayout& L = GetLayout(Id);
 		if (L.Pieces.Num() == 0) { return false; }
+		if (FMath::Abs(X) < L.ClearHalf.X && FMath::Abs(Y) < L.ClearHalf.Y) { return true; }
 		// The two start areas, wide enough to walk out of.
 		const double SX = FMath::Abs(static_cast<double>(L.StartX));
 		if (FMath::Abs(FMath::Abs(X) - SX) < 3200.0 && FMath::Abs(Y) < 6500.0) { return true; }
@@ -842,10 +911,40 @@ void AContactMapScenery::BuildRoads()
 	};
 
 	struct FPass { TArray<FVector> V; TArray<int32> T; TArray<FVector> N; TArray<FVector2D> UV; };
-	FPass Passes[5];
+	FPass Passes[6];
 
 	for (const ContactMaps::FRoad& R : L.Roads)
 	{
+		if (R.bDirt)
+		{
+			// Packed earth: a skin just over the ground and just under the gravel, with a ragged edge that sinks into the worn grass around it.
+			FPass& P = Passes[5];
+			const FVector2D Dir = (R.B - R.A).GetSafeNormal(), Side(-Dir.Y, Dir.X);
+			const double Len = FVector2D::Distance(R.A, R.B), Half = R.Width * 0.5;
+			const int32 Steps = FMath::Max(2, FMath::CeilToInt(Len / 150.0));
+			const int32 Base = P.V.Num();
+			for (int32 i = 0; i <= Steps; ++i)
+			{
+				const FVector2D C = R.A + Dir * (Len * i / Steps);
+				auto Ragged = [&](double S) { return FMath::PerlinNoise1D(static_cast<float>(i * 0.21 + S * 37.0)) * 220.0 + FMath::PerlinNoise1D(static_cast<float>(i * 0.83 + S * 11.0)) * 70.0; };
+				const double Left = Half + Ragged(1.0), Right = Half + Ragged(2.0);
+				const double Across[4] = { -Left - 60.0, -Left, Right, Right + 60.0 };
+				for (int32 k = 0; k < 4; ++k)
+				{
+					const FVector2D At = C + Side * Across[k];
+					P.V.Add(FVector(At.X, At.Y, (k == 0 || k == 3) ? -2.0 : 3.0));
+					P.N.Add(FVector::UpVector);
+					P.UV.Add(At / 250.0);
+				}
+				if (i == 0) { continue; }
+				for (int32 k = 0; k < 3; ++k)
+				{
+					const int32 A = Base + (i - 1) * 4 + k, B = Base + i * 4 + k;
+					P.T.Append({ A, B, B + 1, A, B + 1, A + 1, A, B + 1, B, A, A + 1, B + 1 });
+				}
+			}
+			continue;
+		}
 		const bool bAsp = R.bAsphalt;
 		const double Half = R.Width * 0.5;
 		const double Thick = bAsp ? 18.0 : 14.0;
@@ -901,6 +1000,8 @@ void AContactMapScenery::BuildRoads()
 	Emit(3, Passes[3], ContactMaterials::ForSurface(EContactSurface::Concrete));
 	Emit(4, Passes[4], LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/MI_Plaster.MI_Plaster"), nullptr, LOAD_NoWarn | LOAD_Quiet));
 
+	Emit(5, Passes[5], ContactMaterials::ForSurface(EContactSurface::Sand));   // the Soil texture is mossy forest floor
+
 	RoadMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	RoadMesh->SetCollisionResponseToAllChannels(ECR_Block);
 	RoadMesh->BodyInstance.SetPhysMaterialOverride(ContactMaterials::PhysicalFor(L.Roads[0].bAsphalt ? EContactSurface::Asphalt : EContactSurface::Gravel));
@@ -916,6 +1017,7 @@ void AContactMapScenery::ShapeWeather()
 	else if (Layout == TEXT("industrial")) { S.Seed = 31; S.StartHour = 15.0f; S.InitialState = EContactWeatherState::PartlyCloudy; S.BaseTemperatureC = 12.f; S.DayOfYear = 255; }
 	else if (Layout == TEXT("town")) { S.Seed = 53; S.StartHour = 13.f; S.InitialState = EContactWeatherState::Rain; S.BaseTemperatureC = 10.f; S.DayOfYear = 300; }
 	else if (Layout == TEXT("test")) { S.Seed = 5; S.StartHour = 12.f; S.InitialState = EContactWeatherState::Clear; S.TimeScale = 0.f; S.StateChangeMinutes = 100000.f; }
+	else if (Layout == TEXT("training")) { S.Seed = 11; S.StartHour = 10.f; S.InitialState = EContactWeatherState::Clear; S.TimeScale = 0.f; S.StateChangeMinutes = 100000.f; }
 	else { return; }
 	// Explicit command-line weather (captures, server operators) wins over the map's own time and weather.
 	{
@@ -964,5 +1066,7 @@ void AContactMapScenery::Populate()
 	{
 		if (AContactTestDummy::Spawn(World, FVector(D.At.X, D.At.Y, 0.0), D.YawDeg, static_cast<EContactDummyBehaviour>(D.Behaviour), D.Faction)) { ++PlacedDummies; }
 	}
+	const ContactMaps::FMapInfo* Info = ContactMaps::FindMap(Layout);
+	if (Info && Info->bTraining) { World->SpawnActor<AContactTrainingRange>(FVector::ZeroVector, FRotator::ZeroRotator); }
 	UE_LOG(LogContact, Display, TEXT("CONTACT: map '%s' placed %d models, %d vehicles, %d unarmed non-combatant dummies"), *Layout.ToString(), PlacedPieces, PlacedRides, PlacedDummies);
 }

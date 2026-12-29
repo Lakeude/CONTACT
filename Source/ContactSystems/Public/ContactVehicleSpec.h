@@ -70,6 +70,21 @@ namespace ContactVehicles
 		float TrackTractionN = 0.f;       // total pulling force of both tracks (0 = 1.0 x weight)
 		float TurretTurnDegS = 40.f;
 
+		// ---- what a hit does (ground vehicles) ----
+		float ArmourJ = 0.f;              // a projectile with less energy than this does nothing to the hull, engine or turret
+		float HullJ = 250000.f;           // energy past the armour that wrecks the hull (an engine takes a fifth of it, tyres far less)
+		float BlastLossPerMJ = 0.30f;     // hull lost to a charge of 1 MJ going off against it
+		bool bEngineFront = true;
+
+		// ---- the gun in the turret, fired by the driver (GunReloadS 0: none) ----
+		const TCHAR* GunName = TEXT("");
+		float GunReloadS = 0.f;
+		int32 GunRounds = 0;
+		float GunVelocityMS = 1000.f;
+		float GunRoundJ = 0.f;            // what the round itself carries into what it hits
+		float GunBlastJ = 0.f;
+		float GunLengthCm = 300.f;        // trunnion to muzzle
+
 		// ---- helicopter ----
 		float ClimbMS = 5.f;              // vertical speed at full collective
 		float MaxTiltDeg = 22.f;          // forward tilt at full cyclic

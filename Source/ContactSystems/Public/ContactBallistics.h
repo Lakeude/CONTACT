@@ -40,6 +40,8 @@ struct CONTACTSYSTEMS_API FContactAmmo
 	static FContactAmmo Buck_12ga();
 	/** PG-7V style warhead: slow, heavy, detonates on impact (see TryFire). */
 	static FContactAmmo PG7V_85();
+	/** 40x46 mm low-velocity high-explosive grenade: slow enough to watch, so it has to be lobbed. */
+	static FContactAmmo HE_40mm();
 };
 
 struct FContactBulletState
@@ -62,7 +64,7 @@ namespace ContactBallistics
 	CONTACTSYSTEMS_API TArray<FTrajectoryPoint> Trajectory(const FContactAmmo& Ammo, const FContactAtmosphere& Air, float ElevationDeg, const TArray<float>& RangesM);
 
 	/** Elevation (degrees) that puts the bullet back on the line of sight at ZeroRangeM, with the sight Height cm above the bore. */
-	CONTACTSYSTEMS_API float ZeroElevationDeg(const FContactAmmo& Ammo, const FContactAtmosphere& Air, float ZeroRangeM, float SightHeightM = 0.04f);
+	CONTACTSYSTEMS_API float ZeroElevationDeg(const FContactAmmo& Ammo, const FContactAtmosphere& Air, float ZeroRangeM, float SightHeightM = 0.04f, float MaxElevationDeg = 3.f);
 
 	/** How much of this material the bullet can defeat (mm), at muzzle energy for 5.56. */
 	CONTACTSYSTEMS_API float PenetrationLimitMm(EContactSurface Surface);
@@ -106,6 +108,7 @@ enum class EContactWeapon : uint8
 	CompactPistol, ServicePistolAlt, LongSlidePistol, SubcompactPistol, MachinePistol,
 	TargetPistol, ServiceRevolver, MagnumRevolver, SnubRevolver, SingleActionRevolver,
 	BreakTopRevolver, FlarePistol,
+	GrenadeLauncher,
 	Count
 };
 
@@ -128,6 +131,10 @@ struct FContactWeaponSpec
 	float PelletSpreadDeg = 0.f;               // half-angle of the cone the pellets are spread in (on top of SpreadMOA)
 	float ShellReloadSeconds = 0.f;            // > 0: loaded one round at a time (the reload takes this long per round) instead of by magazine
 	float DrawSeconds = 0.6f;                  // time to bring it up after switching to it
+	int32 TracerEvery = 0;                     // one round in this many is a tracer (0: none are loaded)
+	float BlastJoules = 0.f;                   // > 0: the round detonates where it lands
+	float ArmDistanceM = 0.f;                  // > 0: it bursts on the first thing it touches, but only once it has flown this far
+	int32 DefaultZeroM = 0;                    // what the sights are set to when it is handed out (0: the shot leaves along the line of sight)
 };
 
 namespace ContactWeapons
@@ -141,6 +148,12 @@ namespace ContactWeapons
 	/** Any long gun that uses the rifle visual slot (carbines, battle rifles, snipers, …). */
 	CONTACTSYSTEMS_API bool IsRifleFamily(EContactWeapon Kind);
 	CONTACTSYSTEMS_API EContactWeapon Sanitise(int32 Kind);
+	/** The guns whose model has a bipod under the barrel. Written down here because a dedicated server draws no models. */
+	CONTACTSYSTEMS_API bool HasBipod(EContactWeapon Kind);
+	/** The ranges this weapon's sights can be set to, metres, nearest first. 0 = no correction. */
+	CONTACTSYSTEMS_API TArray<int32> ZeroSteps(const FContactWeaponSpec& Spec);
+	/** How far above the line of sight a shot leaves with the sights set to ZeroM (degrees; worked out once per weapon and setting). */
+	CONTACTSYSTEMS_API float ZeroElevation(const FContactWeaponSpec& Spec, int32 ZeroM);
 }
 
 UCLASS(ClassGroup = "Contact")
@@ -181,6 +194,13 @@ public:
 	/** Authority / owner: put rounds into that weapon's spare (or the one in hand). Used when taking ammo from a vehicle or a crate. */
 	void SetReserveFor(EContactWeapon Kind, int32 Rounds);
 
+	// ---- the sights ----
+	/** The range the sights of the weapon in hand are set to, metres (0 = no correction). Owner and server only. */
+	int32 GetZeroM() const { return RepZeroM; }
+	/** Turns the sights one setting up (+1) or down (-1) and tells the shooter the new one. */
+	void StepZero(int32 Direction);
+	UFUNCTION(Server, Reliable) void ServerStepZero(int8 Direction);
+
 	int32 GetRoundsInMagazine() const { return RoundsInMag; }
 	int32 GetReserveRounds() const { return Reserve; }
 	bool IsReloading(double NowSeconds) const { return NowSeconds < ReloadEndsAt; }
@@ -192,7 +212,7 @@ public:
 	UFUNCTION(Server, Reliable, WithValidation) void ServerRequestFire(FVector_NetQuantizeNormal AimDirection);
 	UFUNCTION(Server, Reliable) void ServerRequestReload();
 	/** Everyone hears and sees the shot: muzzle blast at the barrel, the supersonic crack along the bullet path, the impact. */
-	UFUNCTION(NetMulticast, Unreliable) void MulticastShot(FVector_NetQuantize Muzzle, FVector_NetQuantize End, uint8 SurfaceId, bool bHit);
+	UFUNCTION(NetMulticast, Unreliable) void MulticastShot(FVector_NetQuantize Muzzle, FVector_NetQuantize End, uint8 SurfaceId, bool bHit, uint16 FlightMs, bool bTracer);
 	/** Only the shooter: one of the rounds just landed on a person (the hit marker). bHeavy = a lot of energy was delivered. */
 	UFUNCTION(Client, Unreliable) void ClientHitConfirm(bool bHeavy);
 
@@ -215,6 +235,8 @@ private:
 	/** Ammunition of the weapons that are not in hand (the one in hand lives in RoundsInMag / Reserve). */
 	int32 StoredMag[static_cast<int32>(EContactWeapon::Count)] = {};
 	int32 StoredReserve[static_cast<int32>(EContactWeapon::Count)] = {};
+	int32 StoredZero[static_cast<int32>(EContactWeapon::Count)] = {};
+	UPROPERTY(Replicated) int32 RepZeroM = 0;
 	double DrawEndsAt = 0.0;
 	bool bTriggerLatched = false;
 	int32 ShotsFired = 0;

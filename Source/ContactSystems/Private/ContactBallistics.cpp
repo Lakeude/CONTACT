@@ -6,6 +6,7 @@
 #include "ContactFx.h"
 #include "ContactFeedback.h"
 #include "ContactTestDummy.h"
+#include "ContactRangeTarget.h"
 #include "Net/UnrealNetwork.h"
 #include "ContactMedical.h"
 #include "ContactDestruction.h"
@@ -71,6 +72,15 @@ FContactAmmo FContactAmmo::PG7V_85()
 	FContactAmmo A;
 	A.Name = TEXT("PG-7V 85mm");
 	A.MuzzleVelocityMS = 85.f; A.MassGrams = 2000.f; A.BallisticCoefficientG1 = 0.35f; A.DiameterMM = 85.f;
+	return A;
+}
+
+FContactAmmo FContactAmmo::HE_40mm()
+{
+	// 40x46 mm HE: a 230 g grenade leaving at about 76 m/s. It is blunt, so it drags; the BC is an estimate from its mass and diameter.
+	FContactAmmo A;
+	A.Name = TEXT("40x46mm HE");
+	A.MuzzleVelocityMS = 76.f; A.MassGrams = 230.f; A.BallisticCoefficientG1 = 0.20f; A.DiameterMM = 40.f;
 	return A;
 }
 
@@ -235,6 +245,15 @@ namespace ContactWeapons
 			S.Ammo = FContactAmmo::PG7V_85();
 			S.RoundsPerMinute = 18.f; S.MagazineSize = 1; S.ReloadSeconds = 3.8f; S.SpreadMOA = 28.f;
 			S.RecoilPitchDeg = 3.2f; S.RecoilYawDeg = 0.6f; S.MaxRangeM = 400; S.bAutomatic = false; S.DrawSeconds = 1.0f;
+			S.BlastJoules = 5.5e6f;   // ~1.3 kg TNT
+			break;
+		case EContactWeapon::GrenadeLauncher:
+			S.Name = TEXT("Grenade launcher 40 mm");
+			S.Ammo = FContactAmmo::HE_40mm();
+			S.RoundsPerMinute = 20.f; S.MagazineSize = 1; S.ReloadSeconds = 2.6f; S.SpreadMOA = 24.f;
+			S.RecoilPitchDeg = 2.2f; S.RecoilYawDeg = 0.4f; S.MaxRangeM = 400; S.bAutomatic = false; S.DrawSeconds = 0.8f;
+			S.BlastJoules = 0.55e6f;  // the same charge as the hand grenade (see AContactGrenade)
+			S.ArmDistanceM = 14.f; S.DefaultZeroM = 100;
 			break;
 		default:
 			// Carbine and the other 5.56 rifles keep the struct defaults (auto 5.56).
@@ -290,11 +309,13 @@ namespace ContactWeapons
 		case EContactWeapon::BreakTopRevolver:    S.MagazineSize = 6;  break;   // Mateba Unica 6
 		default: break;
 		}
+		if (Kind == EContactWeapon::HeavyTriRailCarbine) { S.TracerEvery = 5; }   // belts are linked four ball, one tracer
 		return S;
 	}
 	const TCHAR* ModelSlug(EContactWeapon Kind)
 	{
 		if (const FSlugEntry* E = FindExtra(Kind)) { return Resolve(E->Slug, E->Legacy); }
+		if (Kind == EContactWeapon::GrenadeLauncher) { return TEXT("contact-gl40"); }   // built from code (ContactModels::BuildGrenadeLauncher)
 		// Legacy slots: Config/DefaultGame.ini [ContactWeaponModels] Rifle= / Pistol= / Shotgun= / Rpg=
 		static FString Slots[4];
 		static bool bRead = false;
@@ -329,6 +350,7 @@ namespace ContactWeapons
 		case EContactWeapon::Pistol: return TEXT("Pistol (9mm)");
 		case EContactWeapon::Shotgun: return TEXT("Pump shotgun (12 gauge)");
 		case EContactWeapon::Rpg: return TEXT("RPG-7 (85mm)");
+		case EContactWeapon::GrenadeLauncher: return TEXT("Grenade launcher (40mm)");
 		default: return TEXT("Carbine (5.56)");
 		}
 	}
@@ -344,7 +366,36 @@ namespace ContactWeapons
 	}
 	bool IsRifleFamily(EContactWeapon Kind)
 	{
-		return Kind != EContactWeapon::Shotgun && Kind != EContactWeapon::Rpg && !IsSidearm(Kind);
+		return Kind != EContactWeapon::Shotgun && Kind != EContactWeapon::Rpg && Kind != EContactWeapon::GrenadeLauncher && !IsSidearm(Kind);
+	}
+	bool HasBipod(EContactWeapon Kind)
+	{
+		switch (Kind)
+		{
+		case EContactWeapon::HeavyBarrelSniper: case EContactWeapon::MarksmanRifleAlt: case EContactWeapon::AntiMaterielRifle: case EContactWeapon::FoldingChassisSniper:
+		case EContactWeapon::SuppressedBoltSniper: case EContactWeapon::FoldingStockRifle: case EContactWeapon::HeavyTriRailCarbine: case EContactWeapon::ChassisBoltSniper:
+			return true;
+		default: return false;
+		}
+	}
+	TArray<int32> ZeroSteps(const FContactWeaponSpec& Spec)
+	{
+		TArray<int32> Out{ 0 };
+		if (Spec.Pellets > 1) { return Out; }                    // buckshot has no sights worth setting
+		if (Spec.Ammo.MuzzleVelocityMS < 150.f) { for (int32 M = 50; M <= Spec.MaxRangeM; M += 50) { Out.Add(M); } return Out; }
+		for (const int32 M : { 25, 50 }) { if (M <= Spec.MaxRangeM) { Out.Add(M); } }
+		for (int32 M = 100; M <= Spec.MaxRangeM; M += 100) { Out.Add(M); }
+		return Out;
+	}
+	float ZeroElevation(const FContactWeaponSpec& Spec, int32 ZeroM)
+	{
+		if (ZeroM <= 0) { return 0.f; }
+		// Sights are marked for a standard day. Wind and thin air still move the shot, and are the shooter's to correct.
+		static TMap<int32, float> Known;
+		const int32 Key = static_cast<int32>(Spec.Kind) * 10000 + ZeroM;
+		if (const float* Hit = Known.Find(Key)) { return *Hit; }
+		const float Highest = Spec.Ammo.MuzzleVelocityMS < 150.f ? 40.f : 6.f;
+		return Known.Add(Key, ContactBallistics::ZeroElevationDeg(Spec.Ammo, FContactAtmosphere(), static_cast<float>(ZeroM), 0.f, Highest));
 	}
 	EContactWeapon Sanitise(int32 Kind) { return static_cast<EContactWeapon>(FMath::Clamp(Kind, 0, static_cast<int32>(EContactWeapon::Count) - 1)); }
 }
@@ -422,10 +473,10 @@ namespace ContactBallistics
 		return Out;
 	}
 
-	float ZeroElevationDeg(const FContactAmmo& Ammo, const FContactAtmosphere& Air, float ZeroRangeM, float SightHeightM)
+	float ZeroElevationDeg(const FContactAmmo& Ammo, const FContactAtmosphere& Air, float ZeroRangeM, float SightHeightM, float MaxElevationDeg)
 	{
 		// Bore line starts SightHeight below the line of sight; find the elevation that crosses it at ZeroRange.
-		float Lo = 0.f, Hi = 3.f;
+		float Lo = 0.f, Hi = MaxElevationDeg;
 		for (int32 i = 0; i < 24; ++i)
 		{
 			const float Mid = 0.5f * (Lo + Hi);
@@ -474,6 +525,7 @@ void UContactWeaponComponent::GetLifetimeReplicatedProps(TArray<FLifetimePropert
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME_CONDITION(UContactWeaponComponent, RoundsInMag, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UContactWeaponComponent, Reserve, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UContactWeaponComponent, RepZeroM, COND_OwnerOnly);
 	DOREPLIFETIME(UContactWeaponComponent, RepActive);
 	DOREPLIFETIME(UContactWeaponComponent, RepCarried);
 }
@@ -506,7 +558,7 @@ void UContactWeaponComponent::SetCarried(const TArray<FKitEntry>& Entries)
 {
 	if (!GetOwner() || !GetOwner()->HasAuthority()) { return; }
 	RepCarried = 0;
-	for (int32 i = 0; i < static_cast<int32>(EContactWeapon::Count); ++i) { StoredMag[i] = 0; StoredReserve[i] = 0; }
+	for (int32 i = 0; i < static_cast<int32>(EContactWeapon::Count); ++i) { StoredMag[i] = 0; StoredReserve[i] = 0; StoredZero[i] = 0; }
 	for (const FKitEntry& E : Entries)
 	{
 		const FContactWeaponSpec S = ContactWeapons::SpecFor(E.Kind);
@@ -514,6 +566,7 @@ void UContactWeaponComponent::SetCarried(const TArray<FKitEntry>& Entries)
 		RepCarried |= (1ull << K);
 		StoredMag[K] = S.MagazineSize;
 		StoredReserve[K] = FMath::Max(0, E.Magazines - 1) * S.MagazineSize;
+		StoredZero[K] = S.DefaultZeroM;
 	}
 	if (Entries.Num() > 0)
 	{
@@ -522,6 +575,7 @@ void UContactWeaponComponent::SetCarried(const TArray<FKitEntry>& Entries)
 		LoadSpecFor(First);
 		RoundsInMag = StoredMag[static_cast<int32>(First)];
 		Reserve = StoredReserve[static_cast<int32>(First)];
+		RepZeroM = StoredZero[static_cast<int32>(First)];
 	}
 	ReloadEndsAt = 0.0; DrawEndsAt = 0.0; bTriggerLatched = false;
 }
@@ -548,6 +602,7 @@ bool UContactWeaponComponent::SelectWeapon(EContactWeapon Kind, double NowSecond
 	RepActive = static_cast<uint8>(Kind);
 	LoadSpecFor(Kind);
 	RoundsInMag = StoredMag[To]; Reserve = StoredReserve[To];
+	RepZeroM = StoredZero[To];
 	DrawEndsAt = NowSeconds + Spec.DrawSeconds;
 	NextShotAt = FMath::Max(NextShotAt, DrawEndsAt);
 	bTriggerLatched = false;
@@ -558,6 +613,21 @@ void UContactWeaponComponent::ServerSelectWeapon_Implementation(uint8 Kind)
 {
 	SelectWeapon(ContactWeapons::Sanitise(Kind), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0);
 }
+
+void UContactWeaponComponent::StepZero(int32 Direction)
+{
+	if (Direction == 0 || !GetOwner()) { return; }
+	if (!GetOwner()->HasAuthority()) { ServerStepZero(static_cast<int8>(FMath::Sign(Direction))); return; }
+	const TArray<int32> Steps = ContactWeapons::ZeroSteps(Spec);
+	AContactSoldier* Shooter = Cast<AContactSoldier>(GetOwner());
+	if (Steps.Num() < 2) { if (Shooter) { Shooter->ClientNotice(TEXT("These sights do not adjust")); } return; }
+	const int32 At = FMath::Max(0, Steps.IndexOfByKey(RepZeroM));
+	RepZeroM = Steps[FMath::Clamp(At + FMath::Sign(Direction), 0, Steps.Num() - 1)];
+	StoredZero[static_cast<int32>(GetActiveKind())] = RepZeroM;
+	if (Shooter) { Shooter->ClientNotice(RepZeroM > 0 ? FString::Printf(TEXT("Sights set to %d m"), RepZeroM) : FString(TEXT("Sights not corrected for range"))); }
+}
+
+void UContactWeaponComponent::ServerStepZero_Implementation(int8 Direction) { StepZero(Direction); }
 
 FContactShotResult UContactWeaponComponent::SimulateBullet(const FVector& OriginCm, const FVector& DirectionNormal, bool bApplyDamage, const AActor* IgnoreActor) const
 {
@@ -580,9 +650,24 @@ FContactShotResult UContactWeaponComponent::SimulateBullet(const FVector& Origin
 	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
 	Objects.AddObjectTypesToQuery(ECC_Pawn);
 	Objects.AddObjectTypesToQuery(ECC_PhysicsBody);
+	if (bApplyDamage)
+	{
+		// A vehicle's chassis is a plain box that stops short of its wheels and turret. For a shot that passes near one, the shape that is drawn can be hit as well.
+		Objects.AddObjectTypesToQuery(AContactVehicle::WeaponSolidChannel);
+		const FVector Line = DirectionNormal.GetSafeNormal();
+		for (TActorIterator<AContactVehicle> It(World); It; ++It)
+		{
+			const FVector To = It->GetActorLocation() - OriginCm;
+			const double Along = FVector::DotProduct(To, Line);
+			if (Along > -1500.0 && (To - Line * Along).SizeSquared() < FMath::Square(1500.0 + Along * 0.03)) { It->KeepWeaponSolid(); }
+		}
+	}
+	const AActor* LastBoard = nullptr;
 
 	const float Dt = 0.004f;
 	const float MaxRangeM = static_cast<float>(Spec.MaxRangeM);
+	const bool bBurstsOnTouch = Spec.ArmDistanceM > 0.f;
+	const double SpentMS = bBurstsOnTouch ? 1.0 : 30.0;   // a lobbed grenade is slow at the top of its arc and is not finished there
 	FVector Start = OriginCm;
 	for (int32 i = 0; i < 4000; ++i)
 	{
@@ -678,6 +763,19 @@ FContactShotResult UContactWeaponComponent::SimulateBullet(const FVector& Origin
 					}
 				}
 			}
+			if (AContactRangeTarget* Board = Cast<AContactRangeTarget>(Hit.GetActor()); Board && bApplyDamage && Board != LastBoard)
+			{
+				LastBoard = Board;   // once for each round, however many layers it goes through
+				Board->TakeRound(Hit.ImpactPoint, S.VelocityMS.GetSafeNormal(), GetOwner());
+			}
+			if (AContactVehicle* Struck = Cast<AContactVehicle>(Hit.GetActor()))
+			{
+				if (bApplyDamage && Spec.BlastJoules <= 0.f) { Struck->TakeProjectile(Hit.ImpactPoint, H.EnergyAtImpactJ); }   // a warhead does its damage when it goes off
+				H.bStopped = true;
+				Result.Hits.Add(H);
+				Result.EndLocation = Hit.ImpactPoint;
+				break;
+			}
 			if (AContactTestDummy* Dummy = Cast<AContactTestDummy>(Hit.GetActor()))
 			{
 				// The TEST map's unarmed pedestrians have no health: a round in the head or neck knocks one down (cosmetic ragdoll, it stands up later); elsewhere it staggers first.
@@ -698,6 +796,14 @@ FContactShotResult UContactWeaponComponent::SimulateBullet(const FVector& Origin
 				}
 				H.bStopped = true; // a body absorbs the round (through-and-through wounds are not modelled)
 				Result.bHitPerson = true; Result.PersonEnergyJ = FMath::Max(Result.PersonEnergyJ, H.EnergyAtImpactJ);
+				Result.Hits.Add(H);
+				Result.EndLocation = Hit.ImpactPoint;
+				break;
+			}
+
+			if (bBurstsOnTouch)
+			{
+				H.bStopped = true;
 				Result.Hits.Add(H);
 				Result.EndLocation = Hit.ImpactPoint;
 				break;
@@ -745,7 +851,7 @@ FContactShotResult UContactWeaponComponent::SimulateBullet(const FVector& Origin
 		Start = End;
 		Result.TimeOfFlightS = S.TimeS;
 		Result.EndLocation = End;
-		if (S.PositionM.Size() > MaxRangeM + (OriginCm * 0.01).Size() || S.VelocityMS.Size() < 30.0)
+		if (S.PositionM.Size() > MaxRangeM + (OriginCm * 0.01).Size() || S.VelocityMS.Size() < SpentMS)
 		{
 			break;
 		}
@@ -769,6 +875,12 @@ bool UContactWeaponComponent::TryFire(const FVector& OriginCm, const FVector& Ai
 	{
 		if (Holder->IsWeaponObstructed()) { return false; }   // the barrel is up against something and points elsewhere
 		Aim = Holder->TurnShotWithBarrel(Aim);
+	}
+	if (const float Lift = ContactWeapons::ZeroElevation(Spec, RepZeroM); Lift > 0.f)
+	{
+		// The sights are set for a range: the barrel points above what they are laid on, by just enough for the shot to fall back to it there.
+		const FVector Side = FVector::CrossProduct(FVector::UpVector, Aim).GetSafeNormal();
+		if (!Side.IsNearlyZero()) { Aim = Aim.RotateAngleAxis(-Lift, Side); }
 	}
 	--RoundsInMag;
 	++ShotsFired;
@@ -799,7 +911,8 @@ bool UContactWeaponComponent::TryFire(const FVector& OriginCm, const FVector& Ai
 	if (AContactSoldier* Soldier = Cast<AContactSoldier>(GetOwner())) { Soldier->NotifyShotFired(); Muzzle = Soldier->GetMuzzleLocation(); }
 	const bool bHit = LastShot.Hits.Num() > 0;
 	if (LastShot.bHitPerson) { ClientHitConfirm(LastShot.PersonEnergyJ > 1200.f); }   // the shooter's marker; a client RPC runs here directly when this machine is the shooter
-	MulticastShot(Muzzle, LastShot.EndLocation, static_cast<uint8>(bHit ? LastShot.Hits.Last().Surface : EContactSurface::Default), bHit);
+	MulticastShot(Muzzle, LastShot.EndLocation, static_cast<uint8>(bHit ? LastShot.Hits.Last().Surface : EContactSurface::Default), bHit,
+		static_cast<uint16>(FMath::Clamp(FMath::RoundToInt(LastShot.TimeOfFlightS * 1000.f), 0, 65535)), Spec.TracerEvery > 0 && ShotsFired % Spec.TracerEvery == 0);
 
 	// Anyone the round passes close to is being shot at: they panic, flinch and jump. Done on the server, which moves the body.
 	if (UWorld* ShotWorld = GetWorld(); ShotWorld && GetOwner() && GetOwner()->HasAuthority())
@@ -818,8 +931,33 @@ bool UContactWeaponComponent::TryFire(const FVector& OriginCm, const FVector& Ai
 		}
 	}
 
+	// Launched grenade: it bursts on whatever it touches first, when it gets there, unless it touched it too soon to have armed.
+	if (Spec.BlastJoules > 0.f && Spec.ArmDistanceM > 0.f)
+	{
+		if (bHit && FVector::Dist(OriginCm, LastShot.Hits.Last().Location) < Spec.ArmDistanceM * 100.f)
+		{
+			if (AContactSoldier* Shooter = Cast<AContactSoldier>(GetOwner())) { Shooter->ClientNotice(TEXT("Too close: the grenade did not arm")); }
+		}
+		else if (bHit && GetWorld())
+		{
+			const FContactShotHit& Struck = LastShot.Hits.Last();
+			const FVector BlastAt = Struck.Location + Struck.Normal * 6.0;
+			const bool bGround = Struck.Normal.Z > 0.55;
+			TWeakObjectPtr<UWorld> WeakW(GetWorld());
+			TWeakObjectPtr<AActor> WeakInst(GetOwner());
+			const float Joules = Spec.BlastJoules;
+			FTimerHandle TH;
+			GetWorld()->GetTimerManager().SetTimer(TH, [WeakW, WeakInst, BlastAt, Joules, bGround]()
+			{
+				UWorld* WW = WeakW.Get();
+				if (!WW) { return; }
+				ContactExplosion::Detonate(WW, BlastAt, Joules, WeakInst.Get());
+				if (bGround) { ContactExplosion::SpawnGroundBurst(WW, BlastAt, Joules); }
+			}, FMath::Max(LastShot.TimeOfFlightS, 0.02f), false);
+		}
+	}
 	// RPG: the warhead detonates where the rocket stops (or at the end of its flight).
-	if (Spec.Kind == EContactWeapon::Rpg)
+	else if (Spec.BlastJoules > 0.f)
 	{
 		const FVector BlastAt = bHit ? LastShot.Hits.Last().Location : LastShot.EndLocation;
 		auto IsHouseActor = [](const AActor* A) -> bool
@@ -837,17 +975,18 @@ bool UContactWeaponComponent::TryFire(const FVector& OriginCm, const FVector& Ai
 			TWeakObjectPtr<UWorld> WeakW(W);
 			TWeakObjectPtr<AActor> WeakInst(GetOwner());
 			FTimerHandle TH;
-			W->GetTimerManager().SetTimer(TH, [WeakW, BlastAt, WeakInst, GroundScale]()
+			const float Joules = Spec.BlastJoules;
+			W->GetTimerManager().SetTimer(TH, [WeakW, BlastAt, WeakInst, GroundScale, Joules]()
 			{
 				if (UWorld* WW = WeakW.Get())
 				{
-					ContactExplosion::Detonate(WW, BlastAt, 5.5e6f, WeakInst.Get(), GroundScale);
+					ContactExplosion::Detonate(WW, BlastAt, Joules, WeakInst.Get(), GroundScale);
 				}
 			}, FlightSec, false);
 		}
 		else
 		{
-			ContactExplosion::Detonate(W, BlastAt, 5.5e6f, GetOwner(), GroundScale);   // ~1.3 kg TNT
+			ContactExplosion::Detonate(W, BlastAt, Spec.BlastJoules, GetOwner(), GroundScale);
 		}
 	}
 
@@ -891,7 +1030,7 @@ void UContactWeaponComponent::ServerRequestFire_Implementation(FVector_NetQuanti
 	}
 }
 
-void UContactWeaponComponent::MulticastShot_Implementation(FVector_NetQuantize Muzzle, FVector_NetQuantize End, uint8 SurfaceId, bool bHit)
+void UContactWeaponComponent::MulticastShot_Implementation(FVector_NetQuantize Muzzle, FVector_NetQuantize End, uint8 SurfaceId, bool bHit, uint16 FlightMs, bool bTracer)
 {
 	UWorld* World = GetWorld();
 	if (!World || World->GetNetMode() == NM_DedicatedServer) { return; }
@@ -919,9 +1058,13 @@ void UContactWeaponComponent::MulticastShot_Implementation(FVector_NetQuantize M
 		if (Shooter->IsLocallyControlled())
 		{
 			// Recoil lifts the muzzle and wanders a little sideways; shouldered, the stock is in the shoulder and it is tamer.
-			const float Tame = FMath::Lerp(1.f, 0.7f, Shooter->GetAimAlpha());
+			const float Tame = FMath::Lerp(1.f, 0.7f, Shooter->GetAimAlpha()) * Shooter->GetBipodRecoilScale();
 			Shooter->ApplyRecoil(Spec.RecoilPitchDeg * Tame, Random.FRandRange(-Spec.RecoilYawDeg, Spec.RecoilYawDeg) * Tame);
 		}
+	}
+	if (const int32 Show = ContactFx::TracerMode(); Spec.BlastJoules <= 0.f && (Show >= 2 || (Show == 1 && bTracer)))
+	{
+		if (UContactFxSubsystem* Fx = UContactFxSubsystem::Get(World)) { Fx->Tracer(FVector(Muzzle), FVector(End), FlightMs * 0.001f); }
 	}
 	// Recoil and the muzzle effects above do not depend on sound. With audio switched off there is no sound subsystem, and the rest only plays sounds and hit effects.
 	UContactAudioSubsystem* Audio = UContactAudioSubsystem::Get(World);
@@ -932,6 +1075,7 @@ void UContactWeaponComponent::MulticastShot_Implementation(FVector_NetQuantize M
 	{
 	case EContactWeapon::Shotgun: Audio->PlayAt(ContactAudio::ESound::ShotgunShot, Muzzle, 1.f, EContactSurface::Default, true); break;
 	case EContactWeapon::Rpg: Audio->PlayAt(ContactAudio::ESound::ShotgunShot, Muzzle, 1.15f, EContactSurface::Default, true, 0.75f); break;
+	case EContactWeapon::GrenadeLauncher: Audio->PlayAt(ContactAudio::ESound::ShotgunShot, Muzzle, 0.7f, EContactSurface::Default, true, 0.6f); break;   // a hollow thump
 	default:
 		if (ContactWeapons::IsSidearm(Kind))
 		{
@@ -949,7 +1093,7 @@ void UContactWeaponComponent::MulticastShot_Implementation(FVector_NetQuantize M
 	}
 	// The supersonic crack: heard where the bullet passes the listener, before the muzzle blast arrives (rifle rounds only: a 9mm is barely
 	// supersonic and buckshot is slowed to subsonic by drag within the first tens of metres).
-	if (!ContactWeapons::IsSidearm(Kind) && Kind != EContactWeapon::Shotgun && Kind != EContactWeapon::Rpg)
+	if (!ContactWeapons::IsSidearm(Kind) && Kind != EContactWeapon::Shotgun && Spec.BlastJoules <= 0.f)
 	if (APlayerController* PC = World->GetFirstPlayerController())
 	{
 		FVector L; FRotator R; PC->GetPlayerViewPoint(L, R);
@@ -980,6 +1124,7 @@ void UContactWeaponComponent::MulticastShot_Implementation(FVector_NetQuantize M
 		const EContactSurface Surf = static_cast<EContactSurface>(SurfaceId);
 		const float DelaySec = (Kind == EContactWeapon::Rpg)
 			? FMath::Clamp(static_cast<float>(FVector::Dist(MuzzleV, EndV)) / FMath::Max(1000.f, Spec.Ammo.MuzzleVelocityMS * 100.f), 0.0f, 6.0f)
+			: (Kind == EContactWeapon::GrenadeLauncher) ? FlightMs * 0.001f
 			: 0.0f;
 		if (DelaySec > 0.02f)
 		{

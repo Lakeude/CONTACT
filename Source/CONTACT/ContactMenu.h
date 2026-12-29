@@ -47,6 +47,8 @@ public:
 	void PlayMap(const FString& MapPath, bool bMapVote = false);
 	/** Host: enter a match lobby (map vote then deploy). */
 	void HostMatch();
+	/** The Training Range: always solo and offline. */
+	void PlayTraining();
 	bool bHostNext = true;
 	EMenuPage Page = EMenuPage::Play;
 

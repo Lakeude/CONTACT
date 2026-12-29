@@ -1,6 +1,7 @@
 // CONTACT - ContactSystems: destruction.
 
 #include "ContactDestruction.h"
+#include "ContactRangeTarget.h"
 #include "ContactProcBuilding.h"
 #include "ContactInteractiveDoor.h"
 #include "ContactAudio.h"
@@ -981,12 +982,15 @@ namespace ContactExplosion
 		{
 			AContactVehicle* V = *It;
 			if (!V || V == Instigator) { continue; }
+			if (V->GetKind() == ContactVehicles::EKind::Wheeled || V->GetKind() == ContactVehicles::EKind::Tracked) { V->TakeBlast(Center, EnergyJ); continue; }
 			const float D = static_cast<float>(FVector::Dist(V->GetActorLocation(), Center));
 			if (D > LethalCm * 4.f) { continue; }
 			const float Loss = FMath::Clamp(FMath::Pow(LethalCm / FMath::Max(D, 80.f), 1.25f), 0.f, 1.f);
 			if (Loss < 0.08f) { continue; }
 			if (V->GetKind() == ContactVehicles::EKind::Helicopter) { V->DamageHelicopter(Loss, Loss * 0.55f); }
 		}
+
+		for (TActorIterator<AContactRangeTarget> It(World); It; ++It) { It->TakeBlast(Center, LethalCm, Instigator); }
 
 		FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		if (AContactBlastMarker* Marker = World->SpawnActor<AContactBlastMarker>(Center, FRotator::ZeroRotator, P))

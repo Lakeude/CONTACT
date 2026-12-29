@@ -716,6 +716,14 @@ AContactSoldier::AContactSoldier(const FObjectInitializer& ObjectInitializer)
 	RpgMesh->SetCanEverAffectNavigation(false);
 	RpgMesh->SetAbsolute(true, true, true);
 	RpgMesh->SetVisibility(false);
+	LauncherMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("LauncherMesh"));
+	LauncherMesh->SetupAttachment(GetRootComponent());
+	LauncherMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	LauncherMesh->SetCastShadow(true);
+	LauncherMesh->SetGenerateOverlapEvents(false);
+	LauncherMesh->SetCanEverAffectNavigation(false);
+	LauncherMesh->SetAbsolute(true, true, true);
+	LauncherMesh->SetVisibility(false);
 
 	// The writing on the magazine: the number of rounds left in it, and under that the spare magazines. Only its owner sees it, and only while inspecting.
 	auto MakeLabel = [this](const TCHAR* Name, float Size) -> UTextRenderComponent*
@@ -828,7 +836,7 @@ void AContactSoldier::BeginPlay()
 int32 AContactSoldier::VisualIndexFor(EContactWeapon Kind)
 {
 	if (ContactWeapons::IsSidearm(Kind)) { return 1; }
-	if (Kind == EContactWeapon::Shotgun) { return 2; }
+	if (Kind == EContactWeapon::Shotgun || Kind == EContactWeapon::GrenadeLauncher) { return 2; }
 	if (Kind == EContactWeapon::Rpg) { return 3; }
 	return 0;
 }
@@ -991,6 +999,7 @@ void AContactSoldier::BuildSidearmOrShotgunVisual(int32 Index, const TCHAR* Slug
 	FWeaponVisual& V = Visuals[Index];
 	V.Anchor = Anchor;
 	const bool bPistol = Index == 1;
+	const bool bLauncher = Index == 2 && FCString::Strcmp(Slug, ContactWeapons::ModelSlug(EContactWeapon::GrenadeLauncher)) == 0;
 	// What is known about each gun without its model (a dedicated server draws nothing but still places the muzzle): measured from the models' own markers.
 	if (bPistol)
 	{
@@ -1001,6 +1010,18 @@ void AContactSoldier::BuildSidearmOrShotgunVisual(int32 Index, const TCHAR* Slug
 	{
 		V.Optic = FVector(7.0, 0, 7.7); V.Muzzle = FVector(69.0, 0, 4.7); V.RightGrip = FVector(-0.5, 0, -5.5); V.LeftGrip = FVector(44.5, 0, -1.25);
 		V.Hip = FVector(38, 10, -22); V.MagCentre = FVector(17.2, 0.7, 5.0); V.LabelScale = 0.4f; V.bMagHiddenAtRest = true;
+	}
+	if (bLauncher)
+	{
+		V.Optic = ContactModels::LauncherSight(); V.Muzzle = ContactModels::LauncherMuzzle(); V.RightGrip = ContactModels::LauncherRightGrip(); V.LeftGrip = ContactModels::LauncherLeftGrip();
+		V.MagPivotRel = V.MagGeoRestRel = FVector::ZeroVector;
+		V.MagRounds = FVector(0, 1.7, 1.0); V.MagSpare = FVector(0, 1.7, -2.0);
+		if (GetNetMode() != NM_DedicatedServer && LauncherMesh && LauncherMesh->GetNumSections() == 0) { ContactModels::BuildGrenadeLauncher().Build(LauncherMesh, false); }
+		V.StockBehindOpticCm = 30.f;
+		V.Ads = AdsOffsetForOptic(V.Optic, V.StockBehindOpticCm);
+		V.AdsFovScale = 0.90f;
+		V.bValid = true;
+		return;
 	}
 	if (GetNetMode() != NM_DedicatedServer) { V.Model = ContactAssets::Spawn(this, Anchor, Slug, ContactAssets::ECollision::None, true); }
 	if (V.Model.Meshes.Num() > 0)
@@ -1202,6 +1223,9 @@ void AContactSoldier::ShowWeapon(EContactWeapon Kind)
 	if (UWorld* World = GetWorld()) { ShownAt = World->GetTimeSeconds(); }
 	for (int32 i = 0; i < VisualCount; ++i) { if (Visuals[i].Anchor) { Visuals[i].Anchor->SetVisibility(i == ShownVisual, true); } }
 	if (RpgMesh) { RpgMesh->SetVisibility(ShownVisual == 3 && Visuals[3].Model.Meshes.Num() == 0); }
+	if (LauncherMesh) { LauncherMesh->SetVisibility(ShownKind == EContactWeapon::GrenadeLauncher); }
+	BipodAlpha = 0.f; BipodLegs = nullptr; BipodSlug.Reset();   // a gun is taken out with its legs folded
+	if (HasAuthority()) { bBipodDown = false; }
 	bRifleShown = true; bMagShown = true;
 	if (MagRoundsLabel) { MagRoundsLabel->SetWorldSize(3.2f * Visuals[ShownVisual].LabelScale); }
 	if (MagSpareLabel) { MagSpareLabel->SetWorldSize(1.25f * Visuals[ShownVisual].LabelScale); }
@@ -1786,6 +1810,7 @@ void AContactSoldier::NotifyShotFired()
 		const float Stance = FMath::Clamp(GetCurrentStanceLevel() / ContactStance::MaxLevel, 0.f, 1.f);
 		Power *= FMath::Lerp(1.f, 0.7f, Stance);
 		Power *= FMath::Lerp(1.f, 0.72f, AimAlpha);
+		Power *= FMath::Lerp(1.f, 0.45f, BipodAlpha);
 		constexpr float Omega = 24.f;
 		constexpr float PeakPerImpulse = 1.f / (Omega * 2.7182818f);
 		const float BackCm = (bSidearm ? 1.6f : 2.6f) * FMath::Sqrt(Power);
@@ -1813,6 +1838,7 @@ void AContactSoldier::PlayShotEffects()
 	{
 	case EContactWeapon::Shotgun: FlashScale = 1.5f; Case = ContactFx::ECasing::Shotgun; break;
 	case EContactWeapon::Rpg: FlashScale = 2.2f; break;
+	case EContactWeapon::GrenadeLauncher: Fx->MuzzleFlash(W.TransformPosition(MuzzleLocal), Forward, 0.7f); return;   // the case stays in the breech until it is opened
 	default:
 		if (ContactWeapons::IsSidearm(ShownKind)) { FlashScale = 0.55f; Case = ContactFx::ECasing::Pistol; }
 		else if (ShownKind == EContactWeapon::Marksman || ShownKind == EContactWeapon::AntiMaterielRifle
@@ -2008,6 +2034,7 @@ void AContactSoldier::Tick(float DeltaSeconds)
 	if (IsLocallyControlled() && FParse::Param(FCommandLine::Get(), TEXT("ContactAim"))) { bAiming = true; }
 	if (bAiming && (!Medical || !Medical->GetModel().IsConscious() || ActionPose.IsActive() || IsLimp() || IsStaggering() || (Carry && Carry->IsCarrying()) || (GetContactMovement() && GetContactMovement()->bWantsSprint))) { bAiming = false; }
 	UpdateSights(DeltaSeconds);
+	UpdateBipod(DeltaSeconds);
 	// Looking through the sight: narrower picture, less fisheye (only the owner's own camera).
 	if (IsLocallyControlled() && Recording) { Recording->SetAimBlend(AimAlpha); }
 	HoldLeanDeg = 0.f;
@@ -2118,7 +2145,7 @@ void AContactSoldier::Tick(float DeltaSeconds)
 		{
 			const float T = GetWorld()->GetTimeSeconds();
 			// Held breath steadies it; tiredness and gasping after a hold make it wander. (Shouldered the swing is a few millimetres.)
-			const float Heave = FMath::Lerp(0.30f, 0.40f, AimAlpha) * ContactHandling::SwayScale(Breath, BM.Fatigue);
+			const float Heave = FMath::Lerp(0.30f, 0.40f, AimAlpha) * ContactHandling::SwayScale(Breath, BM.Fatigue) * FMath::Lerp(1.f, 0.2f, BipodAlpha);
 			SwayTarget += FVector(0.f, FMath::Sin(T * 0.9f) * Heave, FMath::Sin(T * 1.8f + 0.6f) * Heave * 0.8f);
 		}
 		// Tip sway: the muzzle lags behind a turn of the view and behind starting, stopping or strafing, then settles with a small spring.
@@ -2443,6 +2470,13 @@ void AContactSoldier::Tick(float DeltaSeconds)
 			RpgMesh->SetVisibility(bShowGun && bRpgProc);
 			if (bRpgProc) { RpgMesh->SetWorldTransform(Frame.Rifle); }
 		}
+		if (LauncherMesh)
+		{
+			const bool bLauncher = ShownKind == EContactWeapon::GrenadeLauncher;
+			LauncherMesh->SetVisibility(bShowGun && bLauncher);
+			if (bLauncher) { LauncherMesh->SetWorldTransform(Frame.Rifle); }
+		}
+		PoseBipodLegs();
 		const FWeaponVisual& Held = Visuals[ShownVisual];
 		if (Held.Anchor && (Held.Model.Meshes.Num() > 0 || ShownVisual == 3))
 		{
@@ -2558,6 +2592,7 @@ void AContactSoldier::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME_CONDITION(AContactSoldier, bAiming, COND_SkipOwner);
+	DOREPLIFETIME(AContactSoldier, bBipodDown);
 	DOREPLIFETIME(AContactSoldier, FactionIndex);
 	DOREPLIFETIME(AContactSoldier, RoleIndex);
 	DOREPLIFETIME_CONDITION(AContactSoldier, bRepInspecting, COND_SkipOwner);
@@ -2799,6 +2834,99 @@ void AContactSoldier::SetAiming(bool bWantAim)
 
 void AContactSoldier::ServerSetAiming_Implementation(bool bWantAim) { bAiming = bWantAim; }
 
+// -------------------------------------------------------------------------------------------------------------------- the bipod
+void AContactSoldier::ToggleBipod()
+{
+	if (!IsLocallyControlled()) { return; }
+	if (HasAuthority()) { ServerToggleBipod_Implementation(); } else { ServerToggleBipod(); }
+}
+
+void AContactSoldier::ServerToggleBipod_Implementation()
+{
+	if (bBipodDown) { bBipodDown = false; return; }
+	FString Why;
+	if (!CanRestBipod(&Why)) { ClientNotice(Why); return; }
+	bBipodDown = true;
+	BipodYaw = static_cast<float>(GetBaseAimRotation().Yaw);
+	BipodStance = GetCurrentStanceLevel();
+	BipodAt = GetActorLocation();
+}
+
+bool AContactSoldier::CanRestBipod(FString* OutWhy) const
+{
+	auto Refuse = [OutWhy](const TCHAR* Why) { if (OutWhy) { *OutWhy = Why; } return false; };
+	if (!Weapon || !ContactWeapons::HasBipod(Weapon->GetActiveKind())) { return Refuse(TEXT("This weapon has no bipod")); }
+	if (!CanUseWeapon() || GetVehicle()) { return Refuse(TEXT("You cannot set a bipod down now")); }
+	if (GetVelocity().Size2D() > 40.0) { return Refuse(TEXT("Stop moving to set the bipod down")); }
+	if (GetCurrentStanceLevel() > 2.5f) { return true; }   // lying down: the ground is right there
+
+	// Otherwise it needs something flat at chest height just ahead: a wall, sandbags, a window sill, a bonnet.
+	const FVector Ahead = FRotator(0.f, static_cast<float>(GetBaseAimRotation().Yaw), 0.f).Vector();
+	const FVector Eye = GetActorLocation() + FVector(0, 0, GetCurrentStanceLevel() < 0.5f ? 55.f : 25.f);
+	for (const float Reach : { 45.f, 62.f, 80.f })
+	{
+		FHitResult Hit;
+		const FVector Over = Eye + Ahead * Reach;
+		if (GetWorld()->LineTraceSingleByChannel(Hit, Over, Over - FVector(0, 0, 60.f), ECC_Visibility, ContactParams()) && !Hit.bStartPenetrating && Hit.ImpactNormal.Z > 0.7f) { return true; }
+	}
+	return Refuse(TEXT("Lie down, or find something to rest the bipod on"));
+}
+
+void AContactSoldier::UpdateBipod(float DeltaSeconds)
+{
+	if (HasAuthority() && bBipodDown)
+	{
+		// It holds the gun in one place: walking off, changing stance or turning well away picks it up.
+		const float Turned = FMath::Abs(FMath::FindDeltaAngleDegrees(BipodYaw, static_cast<float>(GetBaseAimRotation().Yaw)));
+		if (!Weapon || !ContactWeapons::HasBipod(Weapon->GetActiveKind()) || !CanUseWeapon() || GetVehicle() || Turned > BipodArcDeg
+			|| FMath::Abs(GetCurrentStanceLevel() - BipodStance) > 0.3f || FVector::DistSquared2D(GetActorLocation(), BipodAt) > FMath::Square(25.0))
+		{
+			bBipodDown = false;
+		}
+	}
+	BipodAlpha = FMath::FInterpConstantTo(BipodAlpha, bBipodDown ? 1.f : 0.f, DeltaSeconds, 2.5f);
+}
+
+void AContactSoldier::PoseBipodLegs()
+{
+	const FWeaponVisual& Held = Visuals[ShownVisual];
+	const FString& Slug = LoadedSlug[ShownVisual];
+	// The hands are fitted to the gun as it is carried, so the legs stay folded until that has been measured.
+	if (BipodSlug != Slug && Held.bHoldTried && Held.Model.Meshes.Num() > 0)
+	{
+		BipodSlug = Slug;
+		BipodLegs = nullptr;
+		const FContactModelDef& Def = ContactAssets::GetDef(Slug);
+		for (const FContactModelNode& N : Def.Nodes)
+		{
+			if (!N.Name.ToString().EndsWith(TEXT("_Bipod"))) { continue; }
+			FBox Legs(ForceInit);
+			for (const FContactModelNode& Part : Def.Nodes)
+			{
+				bool bPart = false;
+				const FContactModelNode* Up = &Part;
+				for (int32 Depth = 0; Up && Depth < 16 && !bPart; ++Depth) { bPart = Up->Name == N.Name; Up = Up->Parent.IsNone() ? nullptr : Def.Find(Up->Parent); }
+				if (bPart && !Part.Mesh.IsNone()) { Legs += Part.BoundsMinCm; Legs += Part.BoundsMaxCm; }
+			}
+			USceneComponent* Hinge = Held.Model.Pivot(N.Name);
+			if (!Hinge || !Legs.IsValid) { break; }
+			// The models carry their legs folded forward or back along the barrel. Swing them from wherever they point to straight down.
+			const FVector Along = Legs.GetCenter() - N.PivotCm;
+			const float Points = static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(Along.Z, Along.X)));
+			BipodLegs = Hinge;
+			BipodFolded = Hinge->GetRelativeRotation();
+			BipodStanding = FRotator(FRotator::NormalizeAxis(-90.f - Points), 0.f, 0.f);
+			break;
+		}
+	}
+	if (BipodSlug == Slug && BipodLegs.IsValid())
+	{
+		const float Swing = FMath::SmoothStep(0.f, 1.f, BipodAlpha);
+		const float From = static_cast<float>(BipodFolded.Pitch), Turn = FMath::FindDeltaAngleDegrees(From, static_cast<float>(BipodStanding.Pitch));
+		BipodLegs->SetRelativeRotation(Swing <= 0.f ? BipodFolded : FRotator(From + Turn * Swing, 0.f, 0.f));
+	}
+}
+
 void AContactSoldier::AddPanic(float Amount)
 {
 	if (!IsPlayerControlled() || Amount <= 0.f || IsIncapacitated()) { return; }
@@ -2898,7 +3026,7 @@ float AContactSoldier::GetSpreadMultiplier() const
 	const float Stance = FMath::Lerp(5.f, 1.f, AimAlpha);
 	const float Speed = static_cast<float>(GetVelocity().Size2D());
 	const float Handling = ContactHandling::SpreadScale(Breath, GetBodyMotion().Fatigue);   // a held breath tightens it; tired, panting hands loosen it
-	return Handling * Stance * (1.f + FMath::Clamp(Speed / 350.f, 0.f, 1.f) * FMath::Lerp(1.2f, 0.6f, AimAlpha));
+	return FMath::Lerp(1.f, 0.6f, BipodAlpha) * Handling * Stance * (1.f + FMath::Clamp(Speed / 350.f, 0.f, 1.f) * FMath::Lerp(1.2f, 0.6f, AimAlpha));
 }
 
 void AContactSoldier::SetHoldBreath(bool bHold)

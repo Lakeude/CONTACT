@@ -14,7 +14,7 @@
 class AContactSoldier;
 class APlayerState;
 
-enum class EContactRole : uint8 { Rifleman, AutoRifleman, Marksman, Medic, Breacher, Crewman, Rpg, SquadLeader, Armory, Count };
+enum class EContactRole : uint8 { Rifleman, AutoRifleman, Marksman, Medic, Breacher, Crewman, Rpg, SquadLeader, Grenadier, Armory, Count };
 
 struct CONTACTSYSTEMS_API FContactRoleSpec
 {

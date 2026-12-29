@@ -19,6 +19,9 @@ namespace
 {
 	TAutoConsoleVariable<int32> CVarFxQuality(TEXT("contact.fx.quality"), 2, TEXT("Effects quality 0 (low) .. 3 (ultra): how many particles dust, smoke, fire and sparks make."), ECVF_Default);
 
+	TAutoConsoleVariable<int32> CVarTracers(TEXT("contact.tracers"), 1, TEXT("Rounds drawn in flight on this machine: 0 none, 1 the tracer rounds a weapon is loaded with, 2 every round."), ECVF_Default);
+
+	constexpr int32 kTracerPool = 64;
 	constexpr int32 kAlphaPool = 1200;
 	constexpr int32 kAddPool = 500;
 	constexpr int32 kCasingPool = 96;
@@ -31,6 +34,14 @@ namespace
 
 // -------------------------------------------------------------------------------------------------------------------- helpers
 int32 ContactFx::Quality() { return FMath::Clamp(CVarFxQuality.GetValueOnAnyThread(), 0, 3); }
+
+int32 ContactFx::TracerMode() { return FMath::Clamp(CVarTracers.GetValueOnAnyThread(), 0, 2); }
+
+FVector ContactFx::FTracer::At(float T) const
+{
+	const float X = FMath::Clamp(T, 0.f, Flight);
+	return FMath::Lerp(From, To, X / FMath::Max(Flight, 1e-4f)) + FVector(0.0, 0.0, 0.5 * 980.665 * X * (Flight - X));
+}
 
 int32 ContactFx::Scaled(int32 N)
 {
@@ -76,7 +87,7 @@ bool UContactFxSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 
 void UContactFxSubsystem::Deinitialize()
 {
-	Holder = nullptr; AlphaComp = nullptr; AdditiveComp = nullptr;
+	Holder = nullptr; AlphaComp = nullptr; AdditiveComp = nullptr; TracerComp = nullptr;
 	CasingRifleComp = nullptr; CasingPistolComp = nullptr; CasingShotgunComp = nullptr;
 	bRenderingReady = false;
 	Super::Deinitialize();
@@ -87,6 +98,7 @@ void UContactFxSubsystem::Clear()
 	for (ContactFx::FParticle& P : Alpha) { P.bAlive = false; }
 	for (ContactFx::FParticle& P : Additive) { P.bAlive = false; }
 	for (FCasing& C : Casings) { C.bAlive = false; }
+	for (ContactFx::FTracer& T : Tracers) { T.bAlive = false; }
 	AlphaLive = AdditiveLive = 0;
 }
 
@@ -110,7 +122,7 @@ void UContactFxSubsystem::EnsureRendering()
 	UWorld* World = GetWorld();
 	if (!World) { return; }
 	bRenderingReady = true;
-	Alpha.SetNum(kAlphaPool); Additive.SetNum(kAddPool); Casings.SetNum(kCasingPool);
+	Alpha.SetNum(kAlphaPool); Additive.SetNum(kAddPool); Casings.SetNum(kCasingPool); Tracers.SetNum(kTracerPool);
 
 	FActorSpawnParameters Params;
 	Params.ObjectFlags |= RF_Transient;
@@ -147,6 +159,7 @@ void UContactFxSubsystem::EnsureRendering()
 	};
 	AlphaComp = Make(TEXT("Alpha"), Plane, kAlphaPool, 4);
 	AdditiveComp = Make(TEXT("Additive"), Plane, kAddPool, 4);
+	TracerComp = Make(TEXT("Tracers"), Plane, kTracerPool * 2, 4);   // two each: the streak, and the glowing base seen from behind
 	// Imported CC0 cartridges (Flat Ammunition); cylinder fallback if the import has not been run yet.
 	UStaticMesh* RifleMesh = LoadCasingMesh(ContactFx::ECasing::Rifle);
 	UStaticMesh* PistolMesh = LoadCasingMesh(ContactFx::ECasing::Pistol);
@@ -171,10 +184,11 @@ void UContactFxSubsystem::EnsureRendering()
 	}
 	if (AdditiveComp)
 	{
-		if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, kParticleAddMaterial, nullptr, LOAD_NoWarn)) { AdditiveMaterial = UMaterialInstanceDynamic::Create(M, this); AdditiveComp->SetMaterial(0, AdditiveMaterial); }
+		if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, kParticleAddMaterial, nullptr, LOAD_NoWarn)) { AdditiveMaterial = UMaterialInstanceDynamic::Create(M, this); AdditiveComp->SetMaterial(0, AdditiveMaterial); if (TracerComp) { TracerComp->SetMaterial(0, AdditiveMaterial); } }
 		else
 		{
 			AdditiveComp->SetVisibility(false);
+			if (TracerComp) { TracerComp->SetVisibility(false); }
 			UE_LOG(LogContact, Error, TEXT("CONTACT materials gate: M_ContactParticleAdd missing — run Tools/Editor/BuildFx.py (muzzle/sparks disabled)."));
 		}
 	}
@@ -439,6 +453,61 @@ void UContactFxSubsystem::EjectCasing(const FVector& Where, const FVector& Veloc
 	}
 }
 
+void UContactFxSubsystem::Tracer(const FVector& Muzzle, const FVector& End, float FlightS)
+{
+	if (FVector::DistSquared(Muzzle, End) < FMath::Square(800.0)) { return; }   // the compound has not lit yet that close
+	EnsureRendering();
+	if (Tracers.Num() == 0) { return; }
+	TracerCursor = (TracerCursor + 1) % Tracers.Num();
+	ContactFx::FTracer& T = Tracers[TracerCursor];
+	T = ContactFx::FTracer();
+	T.From = Muzzle; T.To = End; T.Flight = FMath::Clamp(FlightS, 0.01f, 12.f); T.bAlive = true;
+}
+
+void UContactFxSubsystem::StepTracers(float Dt, const FVector& Camera)
+{
+	constexpr float StreakSeconds = 0.018f;      // how much of the path glows behind the round: what an eye or a shutter smears
+	bool bAny = false;
+	for (ContactFx::FTracer& T : Tracers)
+	{
+		if (!T.bAlive) { continue; }
+		T.Age += Dt;
+		// A short shot can land inside one frame: it is still shown once, at the end of its flight.
+		if (T.Age >= T.Flight) { if (T.bDrawn) { T.bAlive = false; continue; } T.Age = T.Flight; }
+		T.bDrawn = true;
+		bAny = true;
+	}
+	if (!bAny && !bTracersDrawnLast) { return; }
+	bTracersDrawnLast = bAny;
+	if (!TracerComp || !TracerComp->IsRegistered()) { return; }
+
+	const FTransform Hidden(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector);
+	const float Glow[4] = { 9.f, 2.2f, 0.45f, 1.f };   // well over white: it has to read as burning against a midday sky
+	const float Streak[4] = { 5.f, 1.1f, 0.2f, 1.f };
+	TArray<FTransform> Xf;
+	Xf.Init(Hidden, Tracers.Num() * 2);
+	for (int32 i = 0; i < Tracers.Num(); ++i)
+	{
+		const ContactFx::FTracer& T = Tracers[i];
+		if (!T.bAlive) { continue; }
+		const FVector Head = T.At(T.Age), Tail = T.At(T.Age - StreakSeconds);
+		if (FVector::DistSquared(Head, T.From) < FMath::Square(600.0)) { continue; }
+		const FVector ToCam = Camera - Head;
+		// Never thinner than about a pixel and a half, or a distant tracer would flicker in and out.
+		const float Dist = static_cast<float>(ToCam.Size());
+		const float Width = FMath::Max(3.f, Dist * 0.0025f);
+		const FVector Along = Head - Tail;
+		if (Along.SizeSquared() > 1.0 && !ToCam.IsNearlyZero())
+		{
+			Xf[i * 2] = FTransform(FRotationMatrix::MakeFromXZ(Along, ToCam).ToQuat(), (Head + Tail) * 0.5, FVector(Along.Size() / 100.0, Width / 100.0, 1.0));
+		}
+		Xf[i * 2 + 1] = FTransform(FRotationMatrix::MakeFromZ(ToCam.IsNearlyZero() ? FVector::UpVector : ToCam).ToQuat(), Head, FVector(FMath::Max(7.f, Dist * 0.0075f) / 100.0));
+		TracerComp->SetCustomData(i * 2, MakeArrayView(Streak, 4), false);
+		TracerComp->SetCustomData(i * 2 + 1, MakeArrayView(Glow, 4), false);
+	}
+	TracerComp->BatchUpdateInstancesTransforms(0, Xf, true, true, true);
+}
+
 // -------------------------------------------------------------------------------------------------------------------- simulation
 void UContactFxSubsystem::Simulate(TArray<ContactFx::FParticle>& Pool, int32& Live, float Dt, const FVector& Wind)
 {
@@ -640,6 +709,7 @@ void UContactFxSubsystem::Tick(float DeltaTime)
 	if (AlphaLive > 0 || BeforeA > 0) { Draw(Alpha, AlphaComp, Camera, false); }
 	if (AdditiveLive > 0 || BeforeD > 0) { Draw(Additive, AdditiveComp, Camera, true); }
 	DrawCasings();
+	StepTracers(Dt, Camera);
 }
 
 void UContactFxSubsystem::Impact(const FVector& Where, const FVector& Normal, EContactSurface Surface, float Strength)

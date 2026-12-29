@@ -7,6 +7,7 @@
 #include "ContactAnimInstance.h"
 #include "ContactVehicle.h"
 #include "ContactInteractiveDoor.h"
+#include "ContactTrainingRange.h"
 #include "ContactLog.h"
 #include "ContactRadio.h"
 #include "ContactVoice.h"
@@ -220,6 +221,9 @@ void AContactPlayerController::EnsureInputObjects()
 	ThrowGrenadeAction = MakeAction(TEXT("IA_ThrowGrenade"), EInputActionValueType::Boolean);
 	CycleGrenadeAction = MakeAction(TEXT("IA_CycleGrenade"), EInputActionValueType::Boolean);
 	InspectAction = MakeAction(TEXT("IA_Inspect"), EInputActionValueType::Boolean);
+	SightsUpAction = MakeAction(TEXT("IA_SightsUp"), EInputActionValueType::Boolean);
+	SightsDownAction = MakeAction(TEXT("IA_SightsDown"), EInputActionValueType::Boolean);
+	BipodAction = MakeAction(TEXT("IA_Bipod"), EInputActionValueType::Boolean);
 	AimAction = MakeAction(TEXT("IA_Aim"), EInputActionValueType::Boolean);
 	TalkAction = MakeAction(TEXT("IA_Talk"), EInputActionValueType::Boolean);
 	VoiceAction = MakeAction(TEXT("IA_Voice"), EInputActionValueType::Boolean);
@@ -300,6 +304,9 @@ void AContactPlayerController::ApplyKeyBindings()
 	Mapping->MapKey(ThrowGrenadeAction, BoundKey(TEXT("ThrowGrenade")));
 	Mapping->MapKey(CycleGrenadeAction, BoundKey(TEXT("CycleGrenade")));
 	Mapping->MapKey(InspectAction, BoundKey(TEXT("Inspect")));
+	Mapping->MapKey(SightsUpAction, BoundKey(TEXT("SightsUp")));
+	Mapping->MapKey(SightsDownAction, BoundKey(TEXT("SightsDown")));
+	Mapping->MapKey(BipodAction, BoundKey(TEXT("Bipod")));
 	Mapping->MapKey(AimAction, BoundKey(TEXT("Aim")));
 	Mapping->MapKey(TalkAction, BoundKey(TEXT("Talk")));
 	Mapping->MapKey(VoiceAction, BoundKey(TEXT("Voice")));
@@ -395,6 +402,9 @@ void AContactPlayerController::SetupInputComponent()
 		EIC->BindAction(CycleGrenadeAction, ETriggerEvent::Started, this, &AContactPlayerController::OnCycleGrenade);
 		EIC->BindAction(ReloadAction, ETriggerEvent::Started, this, &AContactPlayerController::OnReload);
 		EIC->BindAction(InspectAction, ETriggerEvent::Started, this, &AContactPlayerController::OnInspect);
+		EIC->BindAction(SightsUpAction, ETriggerEvent::Started, this, &AContactPlayerController::OnSightsUp);
+		EIC->BindAction(SightsDownAction, ETriggerEvent::Started, this, &AContactPlayerController::OnSightsDown);
+		EIC->BindAction(BipodAction, ETriggerEvent::Started, this, &AContactPlayerController::OnBipod);
 		EIC->BindAction(TalkAction, ETriggerEvent::Started, this, &AContactPlayerController::OnTalkStarted);
 		EIC->BindAction(TalkAction, ETriggerEvent::Completed, this, &AContactPlayerController::OnTalkCompleted);
 		EIC->BindAction(VoiceAction, ETriggerEvent::Started, this, &AContactPlayerController::OnVoiceStarted);
@@ -505,6 +515,7 @@ void AContactPlayerController::SetupScriptedCaptureFromCommandLine()
 			EContactWeapon K = EContactWeapon::Carbine;
 			if (WeaponName == TEXT("marksman")) { K = EContactWeapon::Marksman; } else if (WeaponName == TEXT("pistol")) { K = EContactWeapon::Pistol; } else if (WeaponName == TEXT("shotgun")) { K = EContactWeapon::Shotgun; }
 			else if (WeaponName == TEXT("rpg")) { K = EContactWeapon::Rpg; }
+			else if (WeaponName == TEXT("launcher")) { K = EContactWeapon::GrenadeLauncher; }
 			else if (WeaponName.IsNumeric()) { K = ContactWeapons::Sanitise(FCString::Atoi(*WeaponName)); }
 			if (AContactSoldier* S = Cast<AContactSoldier>(GetPawn()))
 			{
@@ -512,6 +523,21 @@ void AContactPlayerController::SetupScriptedCaptureFromCommandLine()
 				UE_LOG(LogTemp, Display, TEXT("CONTACT: -ContactWeapon=%s -> %s (carried: %d)"), *WeaponName, bOk ? TEXT("in hand") : TEXT("refused"), S->Weapon && S->Weapon->Carries(K) ? 1 : 0);
 			}
 		}), 1.0f, false);
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("ContactBipod")))
+	{
+		// Development: put the bipod down once the soldier has settled (use with -ContactShotStance=2 or 3).
+		FTimerHandle H;
+		GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			if (AContactSoldier* S = Cast<AContactSoldier>(GetPawn()))
+			{
+				FString Why;
+				const bool bCan = S->CanRestBipod(&Why);
+				S->ToggleBipod();
+				UE_LOG(LogTemp, Display, TEXT("CONTACT: -ContactBipod -> %s %s"), bCan ? TEXT("down") : TEXT("refused:"), *Why);
+			}
+		}), 7.0f, false);
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("ContactOpenLoadout")))
 	{
@@ -568,6 +594,34 @@ void AContactPlayerController::SetupScriptedCaptureFromCommandLine()
 			}), 1.5f, false);
 		}
 	}
+	FString Then;
+	if (FParse::Value(FCommandLine::Get(), TEXT("-ContactShotThen="), Then, false))
+	{
+		// x,y,z,yaw,seconds: move to a second spot later on (how the camera reacts to a sudden change of light).
+		TArray<FString> Parts; Then.ParseIntoArray(Parts, TEXT(","));
+		if (Parts.Num() >= 5)
+		{
+			const FVector Where(FCString::Atof(*Parts[0]), FCString::Atof(*Parts[1]), FCString::Atof(*Parts[2]));
+			const float Yaw = FCString::Atof(*Parts[3]);
+			FTimerHandle H;
+			GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, Where, Yaw]()
+			{
+				if (APawn* P = GetPawn()) { P->SetActorLocationAndRotation(Where, FRotator(0.f, Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics); SetControlRotation(FRotator(0.f, Yaw, 0.f)); }
+			}), FMath::Max(2.f, FCString::Atof(*Parts[4])), false);
+		}
+	}
+	float TurnRate = 0.f;
+	if (FParse::Value(FCommandLine::Get(), TEXT("-ContactShotTurn="), TurnRate) && TurnRate != 0.f)
+	{
+		// Keep turning at this many degrees a second (rolling shutter and motion blur captures).
+		FTimerHandle H;
+		GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, TurnRate, Last = GetWorld()->GetTimeSeconds()]() mutable
+		{
+			const double Now = GetWorld()->GetTimeSeconds();
+			FRotator R = GetControlRotation(); R.Yaw += TurnRate * (Now - Last); SetControlRotation(R);
+			Last = Now;
+		}), 0.001f, FTimerManagerTimerParameters{ .bLoop = true, .bMaxOncePerFrame = true, .FirstDelay = 2.f });
+	}
 	float HitAt = 0.f;
 	if (FParse::Value(FCommandLine::Get(), TEXT("-ContactShotHit="), HitAt) && HitAt > 0.f)
 	{
@@ -602,7 +656,7 @@ void AContactPlayerController::SetupScriptedCaptureFromCommandLine()
 			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 			const FVector Loc = P->GetActorLocation() + P->GetActorForwardVector() * DummyDistance;
 			GetWorld()->SpawnActor<AContactCharacter>(Loc, FRotator(0.f, P->GetActorRotation().Yaw + 180.f, 0.f), Params);
-		}), 1.0f, false);
+		}), 1.8f, false);   // after -ContactShotAt has moved the player. Its torso aims along world yaw 0, so look along yaw 180 to see its face
 	}
 	FString ModelList;
 	if (FParse::Value(FCommandLine::Get(), TEXT("-ContactModels="), ModelList, false))
@@ -738,7 +792,7 @@ void AContactPlayerController::SetupScriptedCaptureFromCommandLine()
 		float FireEvery = 0.7f;
 		FParse::Value(FCommandLine::Get(), TEXT("ContactFireEvery="), FireEvery);   // development: a short interval holds the trigger down
 		FTimerHandle H;
-		GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this]() { OnFire(); }), FMath::Max(0.02f, FireEvery), true, 3.f);
+		GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this]() { if (ContactUI::IsDeployOpen()) { ContactUI::CloseDeploy(this); } OnFire(); }), FMath::Max(0.02f, FireEvery), true, 3.f);
 	}
 	if (ScriptedMoveUntil > 0.f)
 	{
@@ -763,6 +817,13 @@ void AContactPlayerController::TakeScriptedShot()
 {
 	FScreenshotRequest::RequestScreenshot(ScriptedShotPath, FParse::Param(FCommandLine::Get(), TEXT("ContactOpenPause")) || FParse::Param(FCommandLine::Get(), TEXT("ContactOpenLoadout")) || FParse::Param(FCommandLine::Get(), TEXT("ContactShowUI")), false);   // the pause and loadout overlays are UI: include them only when asked
 	UE_LOG(LogTemp, Display, TEXT("CONTACT: requested screenshot %s"), *ScriptedShotPath);
+	if (FParse::Param(FCommandLine::Get(), TEXT("ContactShotFire")))
+	{
+		const AContactSoldier* S = Cast<AContactSoldier>(GetPawn());
+		const UContactFxSubsystem* Fx = UContactFxSubsystem::Get(GetWorld());
+		UE_LOG(LogTemp, Display, TEXT("CONTACT: at the shot: %d rounds fired, %d tracers in flight, may fire %d, deploy screen %d"),
+			S && S->Weapon ? S->Weapon->GetShotsFired() : -1, Fx ? Fx->NumTracers() : -1, S && S->CanUseWeapon() ? 1 : 0, ContactUI::IsDeployOpen() ? 1 : 0);
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("ContactAim")) && PlayerCameraManager)
 	{
 		FVector ViewLoc = FVector::ZeroVector;
@@ -1135,6 +1196,7 @@ void AContactPlayerController::OnFire()
 		}
 		if (S->CanUseWeapon()) { S->Weapon->PullTrigger(); }
 	}
+	else if (AContactVehicle* Driven = Cast<AContactVehicle>(GetPawn())) { Driven->RequestFireGun(); }
 	else if (FParse::Param(FCommandLine::Get(), TEXT("ContactBreachShots")))
 	{
 		UE_LOG(LogContact, Display, TEXT("CONTACT breach fire pawn %s"), *GetNameSafe(GetPawn()));
@@ -1162,10 +1224,15 @@ void AContactPlayerController::OnWeaponPrimary()
 	// Prefer the long gun currently carried (MWP roles no longer use legacy Carbine/Marksman enums).
 	for (int32 i = 0; i < static_cast<int32>(EContactWeapon::Count); ++i)
 	{
-		const EContactWeapon K = static_cast<EContactWeapon>(i);
-		if (ContactWeapons::IsRifleFamily(K) && S->Weapon->Carries(K)) { TakeOut(S, K); return; }
+		EContactWeapon K = static_cast<EContactWeapon>(i);
+		if (!ContactWeapons::IsRifleFamily(K) || !S->Weapon->Carries(K)) { continue; }
+		// Pressed again with that gun already in hand, somebody who also carries a grenade launcher takes that out instead.
+		if (K == S->Weapon->GetActiveKind() && S->Weapon->Carries(EContactWeapon::GrenadeLauncher)) { K = EContactWeapon::GrenadeLauncher; }
+		TakeOut(S, K);
+		return;
 	}
 	if (S->Weapon->Carries(EContactWeapon::Shotgun)) { TakeOut(S, EContactWeapon::Shotgun); return; }
+	if (S->Weapon->Carries(EContactWeapon::GrenadeLauncher)) { TakeOut(S, EContactWeapon::GrenadeLauncher); return; }
 	if (S->Weapon->Carries(EContactWeapon::Rpg)) { TakeOut(S, EContactWeapon::Rpg); }
 }
 
@@ -1224,6 +1291,21 @@ void AContactPlayerController::OnAimStarted()
 void AContactPlayerController::OnAimCompleted()
 {
 	if (AContactSoldier* S = Cast<AContactSoldier>(GetPawn())) { S->SetAiming(false); }
+}
+
+void AContactPlayerController::OnSightsUp()
+{
+	if (AContactSoldier* S = Cast<AContactSoldier>(GetPawn())) { if (S->Weapon) { S->Weapon->StepZero(1); } }
+}
+
+void AContactPlayerController::OnSightsDown()
+{
+	if (AContactSoldier* S = Cast<AContactSoldier>(GetPawn())) { if (S->Weapon) { S->Weapon->StepZero(-1); } }
+}
+
+void AContactPlayerController::OnBipod()
+{
+	if (AContactSoldier* S = Cast<AContactSoldier>(GetPawn())) { S->ToggleBipod(); }
 }
 
 void AContactPlayerController::OnInspect()
@@ -1376,6 +1458,20 @@ void AContactPlayerController::OnInteract()
 	{
 		if (AContactSoldier* Foot = Cast<AContactSoldier>(GetPawn()))
 		{
+			// Training Range: whatever is being looked at in the armory.
+			if (const AContactTrainingRange* Range = AContactTrainingRange::Find(GetWorld()))
+			{
+				FVector Eye; FRotator Look;
+				GetPlayerViewPoint(Eye, Look);
+				const int32 Item = Range->ItemInView(Eye, Look.Vector());
+				if (Item != INDEX_NONE)
+				{
+					if (Range->GetItems()[Item].Type == EContactRangeItem::Roles) { ContactUI::ToggleDeploy(this); }
+					else { ServerUseArmory(Item); }
+					return;
+				}
+			}
+
 			// Ammo crate within reach: take rounds from it (no menu).
 			AContactBuiltPiece* Crate = nullptr; float BestCrate = ContactBuild::PlaceReachCm;
 			for (TActorIterator<AContactBuiltPiece> It(GetWorld()); It; ++It)
@@ -1429,6 +1525,11 @@ void AContactPlayerController::ServerEnterVehicle_Implementation(AContactVehicle
 	if (!Me || !Vehicle) { return; }
 	if (Vehicle->DistanceToHull(Me->GetActorLocation()) > AContactVehicle::LoadReachCm) { return; }
 	Vehicle->TryEnter(Me);
+}
+
+void AContactPlayerController::ServerUseArmory_Implementation(int32 Item)
+{
+	if (AContactTrainingRange* Range = AContactTrainingRange::Find(GetWorld())) { Range->Use(Cast<AContactSoldier>(GetPawn()), Item); }
 }
 
 void AContactPlayerController::ServerToggleDoor_Implementation(AContactInteractiveDoor* Door)

@@ -83,7 +83,8 @@ public:
 
 	/** Spawns cells covering [InnerCm, OuterCm] from the origin; `Excluded` rejects points (the test range's footprint). Returns the number of plants. */
 	/** Cells already built are skipped, so it can be called again from somewhere else (Centre, cm) to grow the wood: at most MaxNewCells new ones per call. */
-	int32 Populate(int32 Seed, double InnerCm, double OuterCm, TFunction<double(double, double)> GroundZ, TFunction<bool(double, double)> Excluded, FVector2D Centre = FVector2D::ZeroVector, int32 MaxNewCells = MAX_int32);
+	int32 Populate(int32 Seed, double InnerCm, double OuterCm, TFunction<double(double, double)> GroundZ, TFunction<bool(double, double)> Excluded, FVector2D Centre = FVector2D::ZeroVector, int32 MaxNewCells = MAX_int32,
+		const FVector2D* GrassCentre = nullptr);   // where the grass carpet is laid, when that is not the centre of the woods
 	/** Keeps the woods growing around where the local players are, and takes away those they have left far behind (the massive maps). Call every frame. */
 	void StreamAround(int32 Seed, const TArray<FVector>& Viewers, double RadiusCm, TFunction<double(double, double)> GroundZ, TFunction<bool(double, double)> Excluded);
 	/** Strip grass / small plants near a blast and leave nothing standing in the crater. */

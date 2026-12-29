@@ -6,6 +6,8 @@
 #include "ContactFlight.h"
 #include "ContactDestruction.h"
 #include "ContactLog.h"
+#include "ContactSurface.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Components/BoxComponent.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
@@ -62,6 +64,8 @@ void AContactVehicle::StepWheels(float Dt, float DriveForceN, float EffBrake, fl
 	const float TrackTractionN = Spec->TrackTractionN > 0.f ? Spec->TrackTractionN : 0.35f * Mass * GravityMs2;
 
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(ContactVehicle), false, this);
+	Params.bReturnPhysicalMaterial = true;
+	const bool bAwake = Seats[0] != nullptr || FMath::Abs(FwdSpeed) > 0.3f;
 	for (FWheel& W : Wheels)
 	{
 		const FVector Mount = T.TransformPosition(W.MountLocal);
@@ -94,7 +98,16 @@ void AContactVehicle::StepWheels(float Dt, float DriveForceN, float EffBrake, fl
 		const FVector Vc = PointVel - Up * FVector::DotProduct(PointVel, Up);
 		const float VLong = static_cast<float>(FVector::DotProduct(Vc, F));
 		const float VLat = static_cast<float>(FVector::DotProduct(Vc, R));
-		const float Mu = TyreFriction * (HandbrakeN > 0.f && !W.bFront ? 0.55f : 1.f);
+		// What it is standing on, looked up ten times a second: mud holds a wheel back and gives it little to push against.
+		if (bAwake && (W.GroundCheckIn -= Dt) <= 0.f)
+		{
+			W.GroundCheckIn = 0.1f;
+			const UPhysicalMaterial* PM = Hit.PhysMaterial.Get();
+			const EContactSurface Under = PM ? ContactSurface::FromPhysicalSurface(PM->SurfaceType) : EContactSurface::Default;
+			W.bMud = ContactSurface::Refine(Hit.GetActor(), Hit.ImpactPoint, Hit.ImpactNormal, Under) == EContactSurface::Mud;
+		}
+		const float Running = Spec->Kind == EKind::Aircraft ? 1.f : GetPartHealth(W.MountLocal.Y < 0.0 ? EContactVehiclePart::LeftRunning : EContactVehiclePart::RightRunning);
+		const float Mu = TyreFriction * (HandbrakeN > 0.f && !W.bFront ? 0.55f : 1.f) * (W.bMud && !bTracked ? 0.55f : 1.f) * FMath::Lerp(0.5f, 1.f, Running);
 		const float MaxGrip = Mu * Fs;
 
 		// Lateral: remove sideways velocity within a frame, limited by grip (this is what makes it slide when pushed too hard).
@@ -108,7 +121,8 @@ void AContactVehicle::StepWheels(float Dt, float DriveForceN, float EffBrake, fl
 			const float Target = TrackTargetMS[W.Side < 0 ? 0 : 1];
 			const float Per = TrackTractionN / FMath::Max(1, Wheels.Num());
 			const float Kp = Mass / FMath::Max(1, Wheels.Num()) * 6.f;
-			FLong = FMath::Clamp((Target - VLong) * Kp, -Per * (EffBrake > 0.1f ? 2.f : 1.f), Per);
+			FLong = FMath::Clamp((Target - VLong) * Kp, -Per * (EffBrake > 0.1f ? 2.f : 1.f), Per * (W.bMud ? 0.7f : 1.f));
+			if (W.bMud) { FLong -= FMath::Clamp(VLong * 8.f, -1.f, 1.f) * 0.04f * Fs + VLong * 0.012f * Fs; }
 		}
 		else
 		{
@@ -117,7 +131,7 @@ void AContactVehicle::StepWheels(float Dt, float DriveForceN, float EffBrake, fl
 			const float BrakeN = (EffBrake * MaxBrakeForcePerWheelN) + (!W.bFront ? HandbrakeN : 0.f) + IdleBrakeN;
 			if (FMath::Abs(VLong) > 0.05f) { FLong -= FMath::Sign(VLong) * BrakeN; }
 			else { FLong -= VLong * (Mass * 0.25f) / FMath::Max(Dt, 1e-3f) * FMath::Min(1.f, BrakeN / 1000.f); }
-			FLong -= FMath::Clamp(VLong * 8.f, -1.f, 1.f) * 0.015f * Fs + VLong * 6.f; // rolling resistance
+			FLong -= FMath::Clamp(VLong * 8.f, -1.f, 1.f) * (0.015f + (W.bMud ? 0.09f : 0.f) + 0.12f * (1.f - Running)) * Fs + VLong * (6.f + (W.bMud ? 0.012f * Fs : 0.f)); // rolling resistance
 		}
 		// Combined slip: the grip circle.
 		const float Mag = FMath::Sqrt(FLat * FLat + FLong * FLong);
@@ -150,7 +164,7 @@ void AContactVehicle::StepWheeled(float Dt)
 	const float Governor = FMath::Clamp((GovernorMS - FMath::Abs(FwdSpeed)) / 2.f, 0.f, 1.f);
 	const float Throttle = FMath::Abs(Input.Throttle) * Governor;
 	const float WheelTorque = TorqueNm * Ratio * FinalDrive * 0.88f * Throttle;
-	const float DriveForceTotalN = WheelTorque / (WheelRadiusCm * 0.01f) * (bReverse ? -1.f : (Input.Throttle < 0.f ? 0.f : 1.f));
+	const float DriveForceTotalN = WheelTorque / (WheelRadiusCm * 0.01f) * (bReverse ? -1.f : (Input.Throttle < 0.f ? 0.f : 1.f)) * GetEnginePower();
 
 	const float EffBrake = FMath::Max(Input.Brake, (Input.Throttle < -0.01f && FwdSpeed > 1.5f) ? -Input.Throttle : 0.f);
 	const float IdleBrakeN = (Input.Throttle > -0.01f && Input.Throttle < 0.01f && EffBrake < 0.01f) ? 400.f : 0.f;
@@ -176,6 +190,11 @@ void AContactVehicle::StepTracked(float Dt)
 	float Targets[2] = { Forward + TurnRate * HalfGaugeM, Forward - TurnRate * HalfGaugeM };   // [0] left track, [1] right track
 	const float Over = FMath::Max3(1.f, FMath::Abs(Targets[0]) / (Spec->TrackSpeedMS * 1.05f), FMath::Abs(Targets[1]) / (Spec->TrackSpeedMS * 1.05f));
 	Targets[0] /= Over; Targets[1] /= Over;
+	for (int32 i = 0; i < 2; ++i)
+	{
+		const float Track = GetPartHealth(i == 0 ? EContactVehiclePart::LeftRunning : EContactVehiclePart::RightRunning);
+		Targets[i] *= GetEnginePower() * (Track <= 0.f ? 0.f : FMath::Lerp(0.4f, 1.f, Track));   // a thrown track drags, and the vehicle slews round it
+	}
 	const bool bBrake = Input.Brake > 0.1f || !bDriven;
 	if (bBrake) { Targets[0] = Targets[1] = 0.f; }
 	// Pivoting needs the tracks to skid sideways: grip across the tracks falls as the sticks go over.

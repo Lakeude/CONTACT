@@ -596,6 +596,14 @@ void UContactVegetationSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			StreamExcluded = [Layout](double X, double Y) { return ContactMaps::IsReserved(Layout, X, Y); };
 			return;
 		}
+		if (Layout != NAME_None && ContactMaps::GetLayout(Layout).ClearHalf.X > 0.0)
+		{
+			// A cleared range: woods round the outside of it, and the grass carpet where people start.
+			const FVector2D Yard(ContactMaps::GetLayout(Layout).StartX, 0.0);
+			Populate(Seed, 700.0, 58000.0, [Seed](double X, double Y) { return ContactTerrain::HeightAt(Seed, X, Y); },
+				[Layout](double X, double Y) { return ContactMaps::IsReserved(Layout, X, Y); }, FVector2D::ZeroVector, MAX_int32, &Yard);
+			return;
+		}
 		Populate(Seed, Layout != NAME_None ? 700.0 : 3500.0, 28000.0, [Seed](double X, double Y) { return ContactTerrain::HeightAt(Seed, X, Y); },
 			[Layout](double X, double Y) { return Layout != NAME_None && ContactMaps::IsReserved(Layout, X, Y); });
 	}
@@ -607,7 +615,7 @@ void UContactVegetationSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	}
 }
 
-int32 UContactVegetationSubsystem::Populate(int32 Seed, double InnerCm, double OuterCm, TFunction<double(double, double)> GroundZ, TFunction<bool(double, double)> Excluded, FVector2D Centre, int32 MaxNewCells)
+int32 UContactVegetationSubsystem::Populate(int32 Seed, double InnerCm, double OuterCm, TFunction<double(double, double)> GroundZ, TFunction<bool(double, double)> Excluded, FVector2D Centre, int32 MaxNewCells, const FVector2D* GrassCentre)
 {
 	UWorld* World = GetWorld();
 	if (!World) { return 0; }
@@ -745,7 +753,8 @@ int32 UContactVegetationSubsystem::Populate(int32 Seed, double InnerCm, double O
 				}
 			};
 			// Lush, naturally clumped 3D grass in nearby cells (culled at 120 m in HISM, no shadow casting for frame rate).
-			const int32 GrassCount = (Dist < 26000.0) ? (bWoods ? FMath::RoundToInt(FMath::Lerp(1200.f, 1750.f, FMath::Clamp(Density, 0.f, 1.f))) : 1050) : 0;
+			const double GrassDist = GrassCentre ? FVector2D::Distance(FVector2D(MidX, MidY), *GrassCentre) : Dist;
+			const int32 GrassCount = (GrassDist < 26000.0) ? (bWoods ? FMath::RoundToInt(FMath::Lerp(1200.f, 1750.f, FMath::Clamp(Density, 0.f, 1.f))) : 1050) : 0;
 			if (bWoods)
 			{
 				Scatter(ContactVegetation::EKind::Deciduous, FMath::RoundToInt(5.f * Density), true);
@@ -762,7 +771,7 @@ int32 UContactVegetationSubsystem::Populate(int32 Seed, double InnerCm, double O
 
 			// A carpet of individual grass blades over the grass texture, dense enough that the ground reads as three-dimensional.
 			// Only cells near the people on the map get it, and each patch is culled at 70 m.
-			if (Dist < 12000.0 && bUseImportedModels)
+			if (GrassDist < 12000.0 && bUseImportedModels)
 			{
 				constexpr int32 BladeCount = 9000;   // per 100 m cell: patches about 1.8 m across overlap into a continuous carpet
 				const AContactMapScenery* BladeScenery = AContactMapScenery::Find(World);

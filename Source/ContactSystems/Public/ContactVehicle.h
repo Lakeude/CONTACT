@@ -44,6 +44,9 @@ struct FContactVehicleInput
 	UPROPERTY() float CollectiveSet = -1.f;    // >= 0: the lever is set to this (a throttle axis on a joystick)
 };
 
+/** The parts of a ground vehicle that can be knocked out one by one. The hull is the vehicle as a whole. */
+enum class EContactVehiclePart : uint8 { Hull, Engine, LeftRunning, RightRunning, Turret, Count };
+
 UCLASS()
 class CONTACTSYSTEMS_API AContactVehicle : public APawn
 {
@@ -139,6 +142,46 @@ public:
 	FVector GetRotorHubLocal() const { return HeliHubLocal; }
 	/** Authority: damage the airframe or the rotor (also used by tests). Fractions of full health. */
 	void DamageHelicopter(float AirframeLoss, float RotorLoss);
+	// ---- ground vehicles: damage by part ----
+	/** What a hit at this place lands on. */
+	EContactVehiclePart PartAt(const FVector& World) const;
+	/** "engine", "left track", "right wheels"... */
+	const TCHAR* PartName(EContactVehiclePart Part) const;
+	/** 1 = sound, 0 = knocked out. */
+	float GetPartHealth(EContactVehiclePart Part) const { return Part == EContactVehiclePart::Hull ? AirframeHealth : PartHealth[static_cast<int32>(Part)]; }
+	/** 0..1: how much of its pull the engine still gives. */
+	float GetEnginePower() const;
+	/** Can it still move under its own power? */
+	bool CanDrive() const;
+	/** Authority. A round struck it here with this much energy. False when it bounced off or the vehicle takes no damage this way (aircraft). */
+	bool TakeProjectile(const FVector& At, float EnergyJ);
+	/** Authority. A charge went off here. */
+	bool TakeBlast(const FVector& Center, float EnergyJ);
+	/** Authority. Everything sound again, the gun full. */
+	void RestoreCondition();
+	DECLARE_MULTICAST_DELEGATE_FourParams(FPartHitSignature, const FVector& /*Where*/, EContactVehiclePart, float /*Loss of that part, 0..1*/, bool /*bStoppedByArmour*/);
+	FPartHitSignature OnPartHit;
+	/** A wreck is put back where it started after a minute. Off for the training range's targets, which are reset by hand. */
+	bool bRespawnsAfterWreck = true;
+	/** Moved by something else (the training range's sled): no physics of its own. */
+	void SetOnSled(bool bOn);
+
+	// ---- the gun in the turret ----
+	bool HasGun() const;
+	int32 GetGunRounds() const { return GunRounds; }
+	/** 0..1, 1 = loaded. */
+	float GetGunReady() const;
+	/** The turret has come round to where the driver is looking. */
+	bool IsGunOnTarget() const;
+	/** The driver's trigger, on the machine that is driving. */
+	void RequestFireGun();
+	/** Authority. */
+	bool FireGun(const FVector& Direction);
+	UFUNCTION(Server, Reliable) void ServerFireGun(FVector_NetQuantizeNormal Direction);
+	UFUNCTION(NetMulticast, Unreliable) void MulticastGunFired(FVector_NetQuantize Muzzle, FVector_NetQuantizeNormal Direction);
+	void RearmGun();
+	FVector GetGunPivot() const;
+
 	/** Authority: after a wreck, put the helicopter back at its spawn after RespawnDelaySeconds (default 60). */
 	void RespawnHelicopter();
 	/** Heard and seen on every machine: 0 hard landing, 1 rotor strike, 2 aircraft wrecked. */
@@ -197,6 +240,7 @@ public:
 		if (!HasAuthority()) { return; }
 		AirframeHealth = FMath::Min(1.f, AirframeHealth + Amount);
 		RotorHealth = FMath::Min(1.f, RotorHealth + Amount);
+		for (float& P : PartHealth) { P = FMath::Min(1.f, P + Amount); }
 	}
 	int32 GetBuildCargo() const { return BuildCargo; }
 	int32 GetAmmoCargo() const { return AmmoCargo; }
@@ -258,7 +302,11 @@ private:
 		float SpinRad = 0.f;
 		float LoadN = 0.f;
 		FVector ContactPoint = FVector::ZeroVector;
+		bool bMud = false;
+		float GroundCheckIn = 0.f;
 	};
+	void LosePart(EContactVehiclePart Part, float Loss, const FVector& Where);
+	void CheckGroundWreck();
 	void ApplySpec();
 	void StepPhysics(float Dt);
 	void StepWheeled(float Dt);
@@ -305,6 +353,10 @@ private:
 	UPROPERTY(Replicated) bool bEngineRequested = false;
 	UPROPERTY(Replicated) float AirframeHealth = 1.f;
 	UPROPERTY(Replicated) float RotorHealth = 1.f;
+	UPROPERTY(Replicated) float PartHealth[5] = { 1.f, 1.f, 1.f, 1.f, 1.f };   // by EContactVehiclePart ([0] unused: the hull is AirframeHealth)
+	UPROPERTY(Replicated) int32 GunRounds = 0;
+	double GunReadyAt = 0.0;
+	float PartSmokeAccum = 0.f;
 	float ThrustOverWeightNow = 0.f;
 	// the helicopter's rotor, from the model: hub and tail rotor in the chassis frame, radii in cm
 	FVector HeliHubLocal = FVector::ZeroVector;

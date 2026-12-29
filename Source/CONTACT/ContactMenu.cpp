@@ -1,4 +1,4 @@
-﻿// CONTACT - CoreGame: main menu, settings and pause menu.
+// CONTACT - CoreGame: main menu, settings and pause menu.
 
 #include "ContactMenu.h"
 #include "ContactUserSettings.h"
@@ -315,7 +315,7 @@ namespace ContactUI
 		Add(PageVideo, ChoiceRow(TEXT("Post-processing"), Post, [S]() { return S->GetPostProcessingQuality(); }));
 		Add(PageVideo, ChoiceRow(TEXT("Effects (dust, smoke, fire, sparks)"), Fx, [S]() { return FMath::Clamp(S->EffectsQuality, 0, 3); }));
 		Add(PageVideo, ContactUIKit::Section(TEXT("Picture")), 16);
-		Add(PageVideo, ChoiceRow(TEXT("Camera picture (Natural = bodycam default; Footage = grain, blocks, banding)"), Look, [S]() { return FMath::Clamp(S->CameraLook, 0, 2); }), 10);
+		Add(PageVideo, ChoiceRow(TEXT("Camera picture (Natural = bodycam default; Footage = raw body-worn camera)"), Look, [S]() { return FMath::Clamp(S->CameraLook, 0, 2); }), 10);
 		Add(PageVideo, CheckRow(TEXT("Vertical sync"), [S]() { return S->IsVSyncEnabled(); }, [S](bool b) { S->SetVSyncEnabled(b); S->ApplySettings(false); }));
 		Add(PageVideo, ChoiceRow(TEXT("Frame-rate limit"), Limit, [S]() { const float L = S->GetFrameRateLimit(); return L <= 0.f ? 3 : (L <= 30.f ? 0 : (L <= 60.f ? 1 : 2)); }));
 		Add(PageVideo, CheckRow(TEXT("Show frame rate"), [S]() { return S->bShowFps; }, [S](bool b) { S->bShowFps = b; if (GEngine && GEngine->GameViewport) { GEngine->Exec(GEngine->GameViewport->GetWorld(), b ? TEXT("stat fps") : TEXT("stat none")); } }));
@@ -523,10 +523,20 @@ void AContactMenuController::HostMatch()
 	const ContactMaps::FMapInfo* First = nullptr;
 	for (const ContactMaps::FMapInfo& M : ContactMaps::Maps())
 	{
-		if (!M.bTest && M.bScenery && ContactMaps::GetLayout(M.Id).bMassive) { First = &M; break; }
+		if (M.InRotation() && ContactMaps::GetLayout(M.Id).bMassive) { First = &M; break; }
 	}
-	if (!First) { for (const ContactMaps::FMapInfo& M : ContactMaps::Maps()) { if (!M.bTest && M.bScenery) { First = &M; break; } } }
+	if (!First) { for (const ContactMaps::FMapInfo& M : ContactMaps::Maps()) { if (M.InRotation()) { First = &M; break; } } }
 	if (First) { bHostNext = true; PlayMap(First->Path, true); }
+}
+
+void AContactMenuController::PlayTraining()
+{
+	// Solo and offline whatever was chosen on the PLAY page: no listen server and no map vote.
+	const UContactUserSettings* S = UContactUserSettings::Get();
+	if (const ContactMaps::FMapInfo* M = ContactMaps::FindMap(TEXT("training")))
+	{
+		Travel(FString::Printf(TEXT("%s?Faction=%s"), M->Path, *ContactFactions::Get(S ? S->Faction : 0).Id.ToString()));
+	}
 }
 
 void AContactMenuController::ShowSettings() { ShowPage(EMenuPage::Settings); }
@@ -583,9 +593,10 @@ void AContactMenuController::BuildShell()
 		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("01"), TEXT("PLAY"), TEXT("host a match — vote the map, then deploy"), [](AContactMenuController* C) { C->ShowPage(EMenuPage::Play); }, IsPage(EMenuPage::Play)) ]
 		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("02"), TEXT("JOIN"), TEXT("connect to a hosted server"), [](AContactMenuController* C) { C->ShowPage(EMenuPage::Join); }, IsPage(EMenuPage::Join)) ]
 		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("03"), TEXT("REPLAYS"), TEXT("watch a recorded match"), [](AContactMenuController* C) { C->ShowPage(EMenuPage::Replays); }, IsPage(EMenuPage::Replays)) ]
-		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("04"), TEXT("TEST RANGE"), TEXT("camera sandbox with unarmed non-combatant dummies"), [](AContactMenuController* C) { C->PlayMap(TEXT("/Game/Maps/L_Test"), false); }, [](const AContactMenuController*) { return false; }) ]
-		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("05"), TEXT("SETTINGS"), TEXT("video, audio, key bindings"), [](AContactMenuController* C) { C->ShowPage(EMenuPage::Settings); }, IsPage(EMenuPage::Settings)) ]
-		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("06"), TEXT("QUIT"), TEXT(""), [](AContactMenuController* C) { C->ConsoleCommand(TEXT("quit")); }, [](const AContactMenuController*) { return false; }) ]
+		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("04"), TEXT("TRAINING RANGE"), TEXT("solo and offline - every weapon, no enemies"), [](AContactMenuController* C) { C->PlayTraining(); }, [](const AContactMenuController*) { return false; }) ]
+		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("05"), TEXT("TEST RANGE"), TEXT("camera sandbox with unarmed non-combatant dummies"), [](AContactMenuController* C) { C->PlayMap(TEXT("/Game/Maps/L_Test"), false); }, [](const AContactMenuController*) { return false; }) ]
+		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("06"), TEXT("SETTINGS"), TEXT("video, audio, key bindings"), [](AContactMenuController* C) { C->ShowPage(EMenuPage::Settings); }, IsPage(EMenuPage::Settings)) ]
+		+ SVerticalBox::Slot().AutoHeight()[ Nav(TEXT("07"), TEXT("QUIT"), TEXT(""), [](AContactMenuController* C) { C->ConsoleCommand(TEXT("quit")); }, [](const AContactMenuController*) { return false; }) ]
 		+ SVerticalBox::Slot().FillHeight(1.f)[ SNew(SBox) ];
 
 	PageHolder = SNew(SBox);
@@ -634,7 +645,7 @@ TSharedRef<SWidget> AContactMenuController::MakePlayPage()
 	int32 CardIdx = 0;
 	for (const ContactMaps::FMapInfo& M : ContactMaps::Maps())
 	{
-		if (M.bTest || !M.bScenery) { continue; }
+		if (!M.InRotation()) { continue; }
 		const FName Id = M.Id;
 		const double Gap = BaseGapKm(Id);
 		const FString Tag = ContactMaps::GetLayout(Id).bMassive

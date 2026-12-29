@@ -4,6 +4,7 @@
 #include "ContactGameState.h"
 #include "ContactPlayerController.h"
 #include "ContactTestRange.h"
+#include "ContactTrainingRange.h"
 #include "ContactCharacter.h"
 #include "ContactSoldier.h"
 #include "ContactMedical.h"
@@ -37,6 +38,12 @@ static TAutoConsoleVariable<float> CVarContactRespawnSeconds(TEXT("contact.respa
 float AContactGameMode::GetRespawnSeconds()
 {
 	return CVarContactRespawnSeconds.GetValueOnGameThread();
+}
+
+float AContactGameMode::GetRespawnSecondsFor(const UWorld* World)
+{
+	const float Usual = GetRespawnSeconds();
+	return AContactTrainingRange::Find(World) ? FMath::Min(Usual, AContactTrainingRange::RespawnSeconds) : Usual;   // 0 (off) stays off
 }
 
 AContactGameMode::AContactGameMode()
@@ -411,7 +418,7 @@ void AContactGameMode::ResolveMapVoteAndTravel()
 void AContactGameMode::PollRespawns()
 {
 	UWorld* World = GetWorld();
-	const float Wait = GetRespawnSeconds();
+	const float Wait = GetRespawnSecondsFor(World);
 	if (!World || Wait <= 0.f) { return; }
 	const double Now = World->GetTimeSeconds();
 	for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)

@@ -508,6 +508,7 @@ void UContactBuildComponent::ServerSupplyAction_Implementation(AContactVehicle* 
 		const EContactSupply Kind = Action == EContactSupplyAction::LoadAmmo ? EContactSupply::Ammo
 			: Action == EContactSupplyAction::LoadFuel ? EContactSupply::Fuel
 			: Action == EContactSupplyAction::LoadMedical ? EContactSupply::Medical : EContactSupply::Parts;
+		if (Kind == EContactSupply::Ammo) { Vehicle->RearmGun(); }
 		const int32 Room = ContactLogistics::VehicleCapacity(Vehicle, Kind) - ContactLogistics::GetCargo(Vehicle, Kind);
 		if (Room <= 0) { Notice(FString::Printf(TEXT("The vehicle is already full of %s. %s"), ContactLogistics::SupplyName(Kind), *CargoLine())); return; }
 		const int32 Batch = Kind == EContactSupply::Ammo ? 240 : (Kind == EContactSupply::Fuel ? 100 : (Kind == EContactSupply::Parts ? 60 : 20));
@@ -559,7 +560,9 @@ void UContactBuildComponent::ServerSupplyAction_Implementation(AContactVehicle* 
 	}
 	if (Action == EContactSupplyAction::Repair)
 	{
-		if (Vehicle->GetAirframeHealth() >= 0.999f && !Vehicle->IsWrecked()) { Notice(TEXT("The vehicle is not damaged")); return; }
+		float WorstPart = Vehicle->GetAirframeHealth();
+	for (int32 i = 1; i < static_cast<int32>(EContactVehiclePart::Count); ++i) { WorstPart = FMath::Min(WorstPart, Vehicle->GetPartHealth(static_cast<EContactVehiclePart>(i))); }
+	if (WorstPart >= 0.999f && !Vehicle->IsWrecked()) { Notice(TEXT("The vehicle is not damaged")); return; }
 		const int32 Cost = 5;
 		int32 FromCargo = FMath::Min(Cost, Vehicle->BuildCargo);
 		int32 FromDepot = 0;

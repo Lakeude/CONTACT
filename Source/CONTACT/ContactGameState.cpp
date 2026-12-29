@@ -67,7 +67,7 @@ void AContactGameState::BeginMapVote(float DurationSeconds)
 	bDeployReady = false;
 	for (const ContactMaps::FMapInfo& Info : ContactMaps::Maps())
 	{
-		if (Info.bTest || !Info.bScenery) { continue; }
+		if (!Info.InRotation()) { continue; }
 		FContactMapVoteOption Opt;
 		Opt.Id = Info.Id;
 		Opt.Votes = 0;
@@ -77,7 +77,7 @@ void AContactGameState::BeginMapVote(float DurationSeconds)
 	{
 		for (const ContactMaps::FMapInfo& Info : ContactMaps::Maps())
 		{
-			if (Info.bTest) { continue; }
+			if (Info.bTest || Info.bTraining) { continue; }
 			FContactMapVoteOption Opt;
 			Opt.Id = Info.Id;
 			Opt.Votes = 0;

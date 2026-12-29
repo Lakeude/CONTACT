@@ -44,6 +44,8 @@ public:
 	UFUNCTION(Server, Reliable) void ServerInteract();
 	/** Server: open or close this door (from F when standing next to it). */
 	UFUNCTION(Server, Reliable) void ServerToggleDoor(class AContactInteractiveDoor* Door);
+	/** Training Range only: take the weapon or supplies being looked at in the armory. */
+	UFUNCTION(Server, Reliable) void ServerUseArmory(int32 Item);
 	/** Server: get into this vehicle (from the F menu's "Get in"). */
 	UFUNCTION(Server, Reliable) void ServerEnterVehicle(class AContactVehicle* Vehicle);
 	/** Server: with a casualty on your back or in tow, put them into the nearest vehicle's crew seat; otherwise take the first one aboard out. */
@@ -120,6 +122,9 @@ private:
 	UPROPERTY() TObjectPtr<UInputAction> CycleGrenadeAction;
 	void OnReload();
 	void OnInspect();
+	void OnSightsUp();
+	void OnSightsDown();
+	void OnBipod();
 	void OnTalkStarted();
 	void OnTalkCompleted();
 	void OnVoiceStarted();
@@ -143,6 +148,9 @@ private:
 	UPROPERTY() TObjectPtr<UInputAction> FireAction;
 	UPROPERTY() TObjectPtr<UInputAction> ReloadAction;
 	UPROPERTY() TObjectPtr<UInputAction> InspectAction;
+	UPROPERTY() TObjectPtr<UInputAction> SightsUpAction;
+	UPROPERTY() TObjectPtr<UInputAction> SightsDownAction;
+	UPROPERTY() TObjectPtr<UInputAction> BipodAction;
 	UPROPERTY() TObjectPtr<UInputAction> AimAction;
 	UPROPERTY() TObjectPtr<UInputAction> TalkAction;
 

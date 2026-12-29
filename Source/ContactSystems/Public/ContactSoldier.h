@@ -35,6 +35,9 @@ public:
 	/** RPG-7 stand-in (ContactModels::BuildRpg) when no imported launcher is configured. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Contact") TObjectPtr<UProceduralMeshComponent> RpgMesh;
 
+	/** The 40 mm grenade launcher (ContactModels::BuildGrenadeLauncher): there is no imported model of one. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Contact") TObjectPtr<UProceduralMeshComponent> LauncherMesh;
+
 	/** Anchor for the imported rifle model (assault-rifle, CC0). Moved to the held-item transform every tick. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Contact") TObjectPtr<USceneComponent> RifleAnchor;
 	/** Anchors of the other weapon models (pistol, shotgun, RPG), moved to the held-item transform while that weapon is in hand. */
@@ -190,6 +193,20 @@ public:
 	/** How much wider than the weapon's rated grouping a shot lands right now (hip fire and moving are worse). */
 	float GetSpreadMultiplier() const;
 
+	// ---- the bipod ----
+	/** Owner: put the bipod of the weapon in hand down, or fold it up again. The server decides whether there is anything to rest it on. */
+	void ToggleBipod();
+	bool IsBipodDown() const { return bBipodDown; }
+	/** 0 folded .. 1 down and taking the weight (smoothed; what the legs and the steadiness follow). */
+	float GetBipodAlpha() const { return BipodAlpha; }
+	/** Could it be put down right now? OutWhy says what is wrong when it could not. */
+	bool CanRestBipod(FString* OutWhy = nullptr) const;
+	/** Multiplies the kick of the view: a gun standing on its own legs hardly climbs. */
+	float GetBipodRecoilScale() const { return FMath::Lerp(1.f, 0.35f, BipodAlpha); }
+	/** Turning farther than this from where the bipod was set down picks it up. */
+	static constexpr float BipodArcDeg = 50.f;
+	UFUNCTION(Server, Reliable) void ServerToggleBipod();
+
 	// ---- panic and being shot at ----
 	/** 0..1: panic from firing and from rounds coming at this soldier. Fades over a few seconds. */
 	float GetPanic() const { return Panic; }
@@ -290,6 +307,15 @@ private:
 	FVector MagPivotRel = FVector::ZeroVector;
 	FVector MagGeoRestRel = FVector::ZeroVector;
 	UPROPERTY(Replicated) bool bAiming = false;
+	UPROPERTY(Replicated) bool bBipodDown = false;
+	float BipodAlpha = 0.f;
+	float BipodYaw = 0.f, BipodStance = 0.f;     // where it was set down (server)
+	FVector BipodAt = FVector::ZeroVector;
+	TWeakObjectPtr<USceneComponent> BipodLegs;   // the hinge of the held model's bipod
+	FRotator BipodFolded = FRotator::ZeroRotator, BipodStanding = FRotator::ZeroRotator;
+	FString BipodSlug;
+	void UpdateBipod(float DeltaSeconds);
+	void PoseBipodLegs();
 	float AimAlpha = 0.f;
 	float AimMoveAlpha = 0.f;           // the same without regard to walls: walking speed depends on it, and the server does not know whose sights are blocked
 	FContactWeaponContact Contact;
