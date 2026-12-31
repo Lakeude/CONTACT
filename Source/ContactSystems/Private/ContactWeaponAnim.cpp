@@ -14,8 +14,12 @@ namespace ContactWeaponAnim
 			float Vis, Bolt, Left, Read;
 		};
 
-		const FVector Hip(22.f, 11.f, -19.f);
+		const FVector Hip = HipOffset();
 		const FRotator Up0(0.f, 0.f, 0.f);
+		FVector Carry(const FVector& Authored)
+		{
+			return Authored + (HipOffset() - FVector(38.f, 8.f, -16.f));
+		}
 
 		// Times are seconds into the clip as authored (Reload 2.0 s, Inspect 3.0 s). The reload is laid out to line up with the recorded reload
 		// sounds: the magazine comes out about 0.2 s in and goes home about 1.1 s in, with the bolt right behind it.
@@ -23,7 +27,7 @@ namespace ContactWeaponAnim
 		{
 			// The rifle is brought up toward the middle of the picture and rolled so the magazine well turns toward the lens; the old magazine drops
 			// away down and to the left (the dump pouch, out of the picture), a fresh one comes up from the pouch, goes in, and the bolt is released.
-			static const FVector RP(40.f, 5.f, 1.f);
+			static const FVector RP = Carry(FVector(40.f, 5.f, 1.f));
 			static const FRotator RR(8.f, -6.f, 60.f);
 			static const TArray<FKey> K =
 			{
@@ -39,10 +43,10 @@ namespace ContactWeaponAnim
 				{ 0.95f, RP,                        RR,                       14.f, 1.f, FVector(44, -4,-22),      FRotator(0, 0, 30), 1.f, 0.f, 1.0f, 0.f },
 				{ 1.05f, RP,                        RR,                       13.f, 0.7f, FVector(44, 1,-17),      FRotator(0, 0, 42), 1.f, 0.f, 1.0f, 0.f },
 				{ 1.10f, RP,                        RR,                       12.f, 0.f, FVector(44, 1,-17),       FRotator(0, 0, 60), 1.f, 0.f, 1.0f, 0.f },   // under the well
-				{ 1.19f, FVector(40.6f, 5.f, -0.4f), FRotator(5, -6, 60),    0.f,  0.f, FVector(44, 1,-17),       FRotator(0, 0, 60), 1.f, 0.f, 1.0f, 0.f },   // seated (the rifle takes the jolt)
-				{ 1.26f, FVector(40.f, 5.f, 2.2f),  FRotator(14, -6, 60),   0.f,  0.f, FVector(44, 1,-17),       FRotator(0, 0, 60), 1.f, 0.f, 0.6f, 0.f },   // a tug to be sure of it
+				{ 1.19f, Carry(FVector(40.6f, 5.f, -0.4f)), FRotator(5, -6, 60),    0.f,  0.f, FVector(44, 1,-17),       FRotator(0, 0, 60), 1.f, 0.f, 1.0f, 0.f },   // seated (the rifle takes the jolt)
+				{ 1.26f, Carry(FVector(40.f, 5.f, 2.2f)),  FRotator(14, -6, 60),   0.f,  0.f, FVector(44, 1,-17),       FRotator(0, 0, 60), 1.f, 0.f, 0.6f, 0.f },   // a tug to be sure of it
 				{ 1.40f, RP,                        RR,                       0.f,  0.f, FVector(44, 1,-17),       FRotator(0, 0, 60), 1.f, 0.f, 0.0f, 0.f },
-				{ 1.70f, FVector(24, 9, -16),       FRotator(3, -3, 18),      0.f,  0.f, FVector(44, 1,-17),       FRotator(0, 0, 60), 1.f, 0.f, 0.0f, 0.f },
+				{ 1.70f, Carry(FVector(24, 9, -16)),       FRotator(3, -3, 18),      0.f,  0.f, FVector(44, 1,-17),       FRotator(0, 0, 60), 1.f, 0.f, 0.0f, 0.f },
 				{ 2.00f, Hip,                       Up0,                      0.f,  0.f, FVector(44, 1,-17),       FRotator(0, 0, 60), 1.f, 0.f, 0.0f, 0.f },
 			};
 			return K;
@@ -51,9 +55,9 @@ namespace ContactWeaponAnim
 		const TArray<FKey>& InspectKeys()
 		{
 			// The rifle stays near the hip, where it can be seen at the edge of the picture, while the magazine is drawn out and held up in front of the lens.
-			static const FVector R1(22.f, 12.f, -20.5f);
+			static const FVector R1 = Carry(FVector(22.f, 12.f, -20.5f));
 			static const FRotator RR1(-3.f, -3.f, 10.f);
-			static const FVector R2(21.f, 13.f, -21.f);
+			static const FVector R2 = Carry(FVector(21.f, 13.f, -21.f));
 			static const FRotator RR2(-6.f, -5.f, 12.f);
 			static const FVector Hold(58.f, -2.f, -2.f);
 			static const TArray<FKey> K =
@@ -67,7 +71,7 @@ namespace ContactWeaponAnim
 				{ 2.10f, R2,                       RR2,                      14.f, 1.f, Hold,  FRotator(0, 95, 0),   1.f, 0.f, 1.0f, 1.f },
 				{ 2.30f, R2,                       RR2,                      14.f, 1.f, FVector(50, 1, -5),  FRotator(0, 95, 0), 1.f, 0.f, 1.0f, 0.f },   // lowered: back toward the well
 				{ 2.50f, R1,                       RR1,                      14.f, 0.f, FVector(36, 6,-28), FRotator(0, 95, 0), 1.f, 0.f, 1.0f, 0.f },
-				{ 2.72f, FVector(22.3f, 12.f, -21.3f), FRotator(-6, -3, 10), 0.f,  0.f, FVector(36, 6,-28), FRotator(0, 95, 0), 1.f, 0.f, 0.8f, 0.f },   // pushed home
+				{ 2.72f, Carry(FVector(22.3f, 12.f, -21.3f)), FRotator(-6, -3, 10), 0.f,  0.f, FVector(36, 6,-28), FRotator(0, 95, 0), 1.f, 0.f, 0.8f, 0.f },   // pushed home
 				{ 3.00f, Hip,                      Up0,                      0.f,  0.f, FVector(36, 6,-28), FRotator(0, 95, 0), 1.f, 0.f, 0.0f, 0.f },
 			};
 			return K;

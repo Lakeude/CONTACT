@@ -1,7 +1,9 @@
-"""Creates (or updates) the scenery maps: L_Kestrel, L_Harrow, L_Hollow and L_Test. Each is streamed terrain (its own noise seed) + weather +
+"""Creates (or updates) the scenery maps: L_Kestrel, L_Harrow, L_Hollow, L_Test and L_Training. Each is streamed terrain (its own noise seed) + weather +
 one ContactMapScenery actor naming the layout (see Source/ContactSystems/Private/ContactMapScenery.cpp). Run inside the editor:
   UnrealEditor-Cmd CONTACT.uproject -run=pythonscript -script=Tools/Editor/CreateSceneryMaps.py
 The seeds and layout ids must match ContactMaps::Maps(). Running it again updates existing maps in place."""
+import os
+
 import unreal
 
 level_sub = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
@@ -12,7 +14,13 @@ MAPS = [
     ("/Game/Maps/L_Harrow", "industrial", 14093),
     ("/Game/Maps/L_Hollow", "town", 90517),
     ("/Game/Maps/L_Test", "test", 44001),
+    ("/Game/Maps/L_Training", "training", 52077),
 ]
+
+# CONTACT_ONLY_MAPS="training" (comma separated layout ids) limits the run, so adding one map does not rewrite the others.
+ONLY = [s.strip() for s in os.environ.get("CONTACT_ONLY_MAPS", "").split(",") if s.strip()]
+if ONLY:
+    MAPS = [m for m in MAPS if m[1] in ONLY]
 
 TERRAIN = "/Script/ContactSystems.ContactTerrainStreamer"
 WEATHER = "/Script/ContactSystems.ContactWeatherActor"

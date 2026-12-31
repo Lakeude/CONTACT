@@ -6,10 +6,12 @@
 #include "Components/ActorComponent.h"
 #include "Engine/Scene.h"
 #include "ContactRecordingSettings.h"
+#include "ContactFootageLook.h"
 #include "ContactRecordingComponent.generated.h"
 
 class UCameraComponent;
 class UMaterialInstanceDynamic;
+class FContactLightMeter;
 
 /** Post-process material produced by Tools/Editor/CreateRecordingMaterial.py. */
 namespace ContactRecordingAssets
@@ -35,7 +37,7 @@ public:
 
 	/**
 	 * How much "recorded footage" the live picture carries: 0 = clean, 1 = natural (faint sensor grain only; default),
-	 * 2 = footage (full sensor noise plus the codec's 8x8 blocks, 4:2:0 chroma and banding). Driven by the console variable
+	 * 2 = footage (a cheap body-worn camera: see FContactFootageSettings). Driven by the console variable
 	 * contact.CameraLook, which the Settings menu sets.
 	 */
 	static FContactRecordingSettings WithLook(const FContactRecordingSettings& Base, int32 Look);
@@ -65,4 +67,16 @@ private:
 	float SeedCounter = 0.f;
 	float AimBlend = 0.f;
 	bool bMaterialAdded = false;
+
+	/** The parts of the footage look that change every frame. Runs only while this camera is the one being looked through. */
+	void TickFootage(float DeltaTime);
+	void StopFootage();
+	bool IsBeingViewed() const;
+	TSharedPtr<FContactLightMeter, ESPMode::ThreadSafe> LightMeter;
+	ContactFootage::FExposure FootageExposure;
+	ContactFootage::FRollingShutter FootageShutter;
+	ContactFootage::FWhiteBalance FootageWhite;
+	float FootageClock = 0.f;
+	int32 FootageFrame = -1;
+	float FootageLogAt = 0.f;
 };

@@ -66,7 +66,7 @@ namespace
 		return S;
 	}
 
-	const TArray<FName>& SceneryLayouts() { static const TArray<FName> L = { TEXT("village"), TEXT("industrial"), TEXT("town"), TEXT("test") }; return L; }
+	const TArray<FName>& SceneryLayouts() { static const TArray<FName> L = { TEXT("village"), TEXT("industrial"), TEXT("town"), TEXT("test"), TEXT("training") }; return L; }
 }
 
 // -------------------------------------------------------------------------------------------------------------------- the maps
@@ -92,7 +92,7 @@ bool FContactMapLayoutsTest::RunTest(const FString& Parameters)
 				if (Boxes[i].Overlaps(B)) { ++Overlaps; if (FirstOverlap.IsEmpty()) { FirstOverlap = FString::Printf(TEXT("%s overlaps piece #%d (%s) at %.0f,%.0f"), *P.Slug, i, *L.Pieces[i].Slug, B.C.X, B.C.Y); } }
 			}
 			Boxes.Add(B);
-			if (FMath::Abs(B.C.X) > FMath::Abs(static_cast<double>(L.StartX)) + 3500.0 && Id != TEXT("test")) { ++OutOfBounds; }   // beyond the starts' cover line
+			if (FMath::Abs(B.C.X) > FMath::Abs(static_cast<double>(L.StartX)) + 3500.0 && !L.bSharedStart) { ++OutOfBounds; }   // beyond the starts' cover line
 		}
 		TestEqual(*FString::Printf(TEXT("%s: every model exists"), *N), Missing, 0);
 		TestEqual(*FString::Printf(TEXT("%s: no two footprints overlap (%s)"), *N, *FirstOverlap), Overlaps, 0);

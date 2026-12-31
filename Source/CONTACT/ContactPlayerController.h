@@ -40,8 +40,12 @@ public:
 	/** Voice chat (proximity and radio): see ContactVoice.h. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Contact") TObjectPtr<UContactVoiceComponent> Voice;
 
-	/** Server: enter the nearest vehicle within reach, or leave the one we are in. */
+	/** Server: enter the nearest vehicle within reach, leave one, or toggle a nearby door. */
 	UFUNCTION(Server, Reliable) void ServerInteract();
+	/** Server: open or close this door (from F when standing next to it). */
+	UFUNCTION(Server, Reliable) void ServerToggleDoor(class AContactInteractiveDoor* Door);
+	/** Training Range only: take the weapon or supplies being looked at in the armory. */
+	UFUNCTION(Server, Reliable) void ServerUseArmory(int32 Item);
 	/** Server: get into this vehicle (from the F menu's "Get in"). */
 	UFUNCTION(Server, Reliable) void ServerEnterVehicle(class AContactVehicle* Vehicle);
 	/** Server: with a casualty on your back or in tow, put them into the nearest vehicle's crew seat; otherwise take the first one aboard out. */
@@ -69,7 +73,11 @@ public:
 	/** What the server did with the last request (shown on the Deploy screen). */
 	UFUNCTION(Client, Reliable) void ClientDeployMessage(const FString& Text);
 	FString LastDeployMessage;
-	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	/** Server: cast or change this player's map vote during the pre-match ballot. */
+	UFUNCTION(Server, Reliable) void ServerVoteMap(FName MapId);
+	/** Local: which map this client last voted for (UI highlight). */
+	FName LocalMapVote;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeProps) const override;
 	/** Server: hands the chosen role's kit to the pawn if it is alive and still near a spawn; returns true if it did. */
 	bool TryApplyRoleNow();
 
@@ -105,11 +113,18 @@ private:
 	void OnWeaponPrimary();
 	void OnWeaponSidearm();
 	void OnWeaponNext();
+	void OnThrowGrenade();
+	void OnCycleGrenade();
 	UPROPERTY() TObjectPtr<UInputAction> WeaponPrimaryAction;
 	UPROPERTY() TObjectPtr<UInputAction> WeaponSidearmAction;
 	UPROPERTY() TObjectPtr<UInputAction> WeaponNextAction;
+	UPROPERTY() TObjectPtr<UInputAction> ThrowGrenadeAction;
+	UPROPERTY() TObjectPtr<UInputAction> CycleGrenadeAction;
 	void OnReload();
 	void OnInspect();
+	void OnSightsUp();
+	void OnSightsDown();
+	void OnBipod();
 	void OnTalkStarted();
 	void OnTalkCompleted();
 	void OnVoiceStarted();
@@ -133,6 +148,9 @@ private:
 	UPROPERTY() TObjectPtr<UInputAction> FireAction;
 	UPROPERTY() TObjectPtr<UInputAction> ReloadAction;
 	UPROPERTY() TObjectPtr<UInputAction> InspectAction;
+	UPROPERTY() TObjectPtr<UInputAction> SightsUpAction;
+	UPROPERTY() TObjectPtr<UInputAction> SightsDownAction;
+	UPROPERTY() TObjectPtr<UInputAction> BipodAction;
 	UPROPERTY() TObjectPtr<UInputAction> AimAction;
 	UPROPERTY() TObjectPtr<UInputAction> TalkAction;
 
@@ -156,6 +174,7 @@ private:
 	UPROPERTY() TObjectPtr<UInputAction> DebugAction;
 
 	void SetupScriptedCaptureFromCommandLine();
+	void BreachHouseFromCommandLine();
 	void DriveScriptedMove();
 	void TakeScriptedShot();
 
@@ -180,6 +199,9 @@ private:
 	bool bHeliEngineKeyWasDown = false;
 	bool bHeliHudShown = false;
 	bool bCarHudShown = false;
+	bool bOpenedMatchDeploy = false;
+	bool bOpenedMapVote = false;
+	void PollMatchEntryUi();
 	void ShowHeliHud(bool bShow);
 	void ShowCarHud(bool bShow);
 public:

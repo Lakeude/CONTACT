@@ -315,7 +315,7 @@ float3 local = VtxWorld - (Cam + L);
 // A drop is a fraction of a pixel wide at a few metres, so the rasteriser would lose most of it. Widen it with distance so it is always
 // about 1.5 pixels across (rain widens sideways only; snow flakes grow evenly).
 float dist = length(rel);
-float s = max(lerp(1.0, 0.0, Flutter), dist * 0.0042 / max(MeshW, 0.01));   // flakes (Flutter=1) also shrink: their mesh is oversized so the renderer does not cull it as sub-pixel
+float s = max(lerp(1.0, 0.0, Flutter), min(dist * 0.0042 / max(MeshW, 0.01), lerp(1.15, 1.0e6, Flutter)));   // distant rain stays a thin streak instead of widening into a bar; snow keeps its sizing   // flakes (Flutter=1) also shrink: their mesh is oversized so the renderer does not cull it as sub-pixel
 local *= lerp(float3(s, s, 1.0), float3(s, s, s), Flutter);
 local.xy -= Drift.xy / max(Fall, 1.0) * local.z;   // streaks lean along the fall direction
 return (Cam + rel + local) - VtxWorld;
@@ -388,7 +388,7 @@ def build_precip():
     elif _m == "7":
         wpo_code = wpo_code.replace("return (Cam + rel + local) - VtxWorld;", "return (Cam + L + local) - VtxWorld + (rel - L) * 0.0 + float3(0, 0, 500);")
     elif _m == "8":
-        wpo_code = wpo_code.replace("return (Cam + rel + local) - VtxWorld;", "return (Cam + rel + local) - VtxWorld + float3(0, 0, 0.0 * Tm);").replace("float s = max(lerp(1.0, 0.0, Flutter), dist * 0.0042 / max(MeshW, 0.01));   // flakes (Flutter=1) also shrink: their mesh is oversized so the renderer does not cull it as sub-pixel", "float s = 12.0;")
+        wpo_code = wpo_code.replace("return (Cam + rel + local) - VtxWorld;", "return (Cam + rel + local) - VtxWorld + float3(0, 0, 0.0 * Tm);").replace("float s = max(lerp(1.0, 0.0, Flutter), min(dist * 0.0042 / max(MeshW, 0.01), lerp(1.15, 1.0e6, Flutter)));   // distant rain stays a thin streak instead of widening into a bar; snow keeps its sizing   // flakes (Flutter=1) also shrink: their mesh is oversized so the renderer does not cull it as sub-pixel", "float s = 12.0;")
     elif _m == "6":
         wpo_code = wpo_code.replace("return (Cam + rel + local) - VtxWorld;", "return (Cam + rel + (VtxWorld - (Cam + L))) - VtxWorld;")
     wpo = node(wpo_code, common + ["VtxWorld", "MeshW"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -300, 0)
@@ -436,6 +436,45 @@ def build_face_mask():
     unreal.log("CONTACT: built M_FaceMask (opaque; colour-hidden by bRenderInMainPass=false)")
 
 
+def build_obj_glass():
+    """See-through glass for scope lenses and vehicle windows. Opaque MI_Obj_Glass (Polymer) blocked ADS."""
+    mat = new_material("M_Obj_Glass")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+    mat.set_editor_property("two_sided", True)
+    try:
+        mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+    except Exception as e:
+        unreal.log_warning("CONTACT: could not set translucency lighting: %s" % e)
+
+    tint = mel.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -400, 0)
+    tint.set_editor_property("parameter_name", "Tint")
+    tint.set_editor_property("default_value", unreal.LinearColor(0.55, 0.68, 0.78, 1.0))
+    opacity = scalar(mat, "Opacity", 0.03, -400, 120)
+    rough = scalar(mat, "Roughness", 0.08, -400, 220)
+    metal = scalar(mat, "Metallic", 0.0, -400, 320)
+    spec = scalar(mat, "Specular", 0.65, -400, 420)
+
+    mel.connect_material_property(tint, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(opacity, "", unreal.MaterialProperty.MP_OPACITY)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(metal, "", unreal.MaterialProperty.MP_METALLIC)
+    mel.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)
+    mel.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+
+    path = "/Game/Materials/MI_Obj_Glass"
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        unreal.EditorAssetLibrary.delete_asset(path)
+    mi = tools.create_asset("MI_Obj_Glass", "/Game/Materials", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    mi.set_editor_property("parent", mat)
+    mel.set_material_instance_vector_parameter_value(mi, "Tint", unreal.LinearColor(0.55, 0.68, 0.78, 1.0))
+    mel.set_material_instance_scalar_parameter_value(mi, "Opacity", 0.03)
+    mel.update_material_instance(mi)
+    unreal.EditorAssetLibrary.save_loaded_asset(mi)
+    unreal.log("CONTACT: built translucent M_Obj_Glass / MI_Obj_Glass")
+
+
 def object_instances():
     """Object-space variants for things that move: weapons, vehicles, cloth, debris."""
     master = unreal.load_asset("/Game/Materials/M_ContactObject")
@@ -447,7 +486,7 @@ def object_instances():
         ("Obj_Fabric", "Fabric", 60.0, (1, 1, 1)),
         ("Obj_Flag", "Fabric", 400.0, (0.8, 0.05, 0.04)),
         ("Obj_Brick", "Plaster", 90.0, (0.85, 0.42, 0.30)),
-        ("Obj_Glass", "Polymer", 400.0, (0.4, 0.55, 0.62)),
+        # Obj_Glass is built by build_obj_glass() as a real translucent master — not an opaque Polymer tint.
         ("Obj_Bark", "Wood", 70.0, (0.16, 0.14, 0.12)),
         ("Obj_Foliage", "Grass", 55.0, (0.40, 0.50, 0.26)),
         ("Obj_Conifer", "Grass", 45.0, (0.14, 0.21, 0.14)),
@@ -508,6 +547,7 @@ build_surface("M_ContactObject", True)
 build_terrain()
 instances()
 object_instances()
+build_obj_glass()
 build_face_mask()
 build_uniform()
 build_precip()

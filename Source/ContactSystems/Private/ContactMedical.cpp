@@ -315,11 +315,21 @@ void UContactMedicalComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProper
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(UContactMedicalComponent, RepBloodQ);
 	DOREPLIFETIME(UContactMedicalComponent, RepFlags);
+	DOREPLIFETIME(UContactMedicalComponent, RepBleedQ);
 	DOREPLIFETIME(UContactMedicalComponent, RepLastHitLocation);
 	DOREPLIFETIME(UContactMedicalComponent, RepLastHitDirection);
 	DOREPLIFETIME(UContactMedicalComponent, RepLastHitEnergyQ);
 	DOREPLIFETIME(UContactMedicalComponent, RepHitSerial);
 	DOREPLIFETIME(UContactMedicalComponent, RepLastHitRegion);
+}
+
+float UContactMedicalComponent::GetBleed01Anywhere() const
+{
+	if (GetOwner() && GetOwner()->HasAuthority())
+	{
+		return FMath::Clamp(Model.GetBleedRateMlPerSec() / 40.f, 0.f, 1.5f);
+	}
+	return FMath::Clamp(RepBleedQ / 4.f / 40.f, 0.f, 1.5f);
 }
 
 EContactBodyRegion UContactMedicalComponent::RegionFromHit(const FVector& WorldHit, const FVector& HitDirection) const
@@ -413,6 +423,7 @@ void UContactMedicalComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 		Model.Update(DeltaTime);
 		RepBloodQ = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(Model.GetBloodFraction() * 255.f), 0, 255));
 		RepFlags = (Model.IsConscious() ? 1 : 0) | (Model.IsDead() ? 2 : 0);
+		RepBleedQ = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(Model.GetBleedRateMlPerSec() * 4.f), 0, 255));
 	}
 	PushToOwner();
 }

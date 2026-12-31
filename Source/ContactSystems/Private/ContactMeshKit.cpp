@@ -149,6 +149,55 @@ namespace ContactModels
 	FVector RpgMuzzle() { return FVector(72.0, 0, 0.0); }
 	FVector RpgOptic() { return FVector(8.0, 0, 7.5); }
 
+	FVector LauncherRightGrip() { return FVector(-2.0, 0, -5.0); }
+	FVector LauncherLeftGrip() { return FVector(20.0, 0, 0.3); }
+	FVector LauncherMuzzle() { return FVector(38.0, 0, 2.5); }
+	FVector LauncherSight() { return FVector(4.0, 0, 8.0); }
+
+	FContactMeshKit BuildGrenadeLauncher()
+	{
+		// A break-open 40 mm launcher, about 70 cm over all: a short fat barrel on a small receiver, a pistol grip and a tube stock.
+		FContactMeshKit K;
+		FContactMeshSection& Metal = K.Section(TEXT("Int_MatteBlack"));   // Obj_GunMetal is blotchy brown at this size
+		FContactMeshSection& Poly = K.Section(TEXT("Veh_Rubber"));
+		FContactMeshSection& Rubber = K.Section(TEXT("Obj_Rubber"));
+		const FTransform Bore(FVector(0, 0, 2.5));
+
+		Metal.AddCylinder(Bore, 5.0, 38.0, 2.5, 2.5, 28, false);
+		Metal.AddCylinder(Bore, 5.0, 8.0, 2.9, 2.9, 28);          // breech ring
+		Metal.AddCylinder(Bore, 36.4, 38.0, 2.75, 2.75, 28, false);
+		Rubber.AddCylinder(Bore, 37.5, 37.7, 2.45, 2.45, 28);     // the dark of the bore
+
+		// Receiver, hinge and trigger.
+		Metal.AddProfile(FTransform(FVector(0, 0, 1.0)), -7.0, 7.0, 2.1, 3.2, 2.3, 3.6, 4.0, 20);
+		Metal.AddDisc(FTransform(FVector(7.0, 0, -1.6)), -2.7, 2.7, 1.1, 18);
+		Metal.AddBox(FTransform(FRotator(12.f, 0, 0), FVector(2.4, 0, -4.0)), FVector(0.3, 0.35, 1.4));
+		Metal.AddBox(FTransform(FVector(2.6, 0, -6.0)), FVector(2.8, 0.45, 0.2));
+		Metal.AddBox(FTransform(FVector(5.3, 0, -4.4)), FVector(0.2, 0.45, 1.7));
+		Metal.AddBox(FTransform(FVector(-5.0, 0, 5.0)), FVector(1.5, 0.7, 0.5));   // barrel latch
+
+		// Fore-end under the barrel, where the other hand goes.
+		Poly.AddProfile(FTransform(FVector(0, 0, 0.9)), 10.0, 30.0, 2.75, 2.1, 2.6, 1.9, 3.0, 20);
+		for (int32 i = 0; i < 6; ++i) { Rubber.AddBox(FTransform(FVector(12.5 + i * 3.0, 0, -1.1)), FVector(0.5, 2.0, 0.25)); }
+
+		// Pistol grip and stock.
+		Poly.AddBox(FTransform(FRotator(-16.f, 0, 0), FVector(-2.6, 0, -7.2)), FVector(2.0, 1.45, 4.6));
+		Rubber.AddBox(FTransform(FRotator(-16.f, 0, 0), FVector(-2.6, 0, -7.4)), FVector(2.1, 1.3, 3.4));
+		Metal.AddCylinder(FTransform(FVector(0, 0, 1.6)), -28.0, -7.0, 1.3, 1.3, 20);
+		Poly.AddProfile(FTransform(FVector(0, 0, 0.2)), -29.0, -17.0, 1.7, 4.6, 1.6, 2.6, 3.0, 18);
+		Rubber.AddBox(FTransform(FVector(-29.8, 0, -0.4)), FVector(0.8, 1.7, 5.4));
+
+		// Ladder sight: two uprights to look between, and a post at the muzzle that stands level with their middle.
+		Metal.AddBox(FTransform(FVector(4.0, 0, 5.1)), FVector(1.2, 1.3, 0.5));
+		Metal.AddBox(FTransform(FVector(4.0, 1.15, 7.4)), FVector(0.18, 0.16, 2.0));
+		Metal.AddBox(FTransform(FVector(4.0, -1.15, 7.4)), FVector(0.18, 0.16, 2.0));
+		Metal.AddBox(FTransform(FVector(4.0, 0, 6.6)), FVector(0.15, 1.1, 0.12));
+		Metal.AddBox(FTransform(FVector(4.0, 0, 9.3)), FVector(0.18, 1.3, 0.14));
+		Metal.AddBox(FTransform(FVector(35.0, 0, 5.5)), FVector(0.9, 0.7, 0.5));
+		Metal.AddBox(FTransform(FVector(35.0, 0, 7.0)), FVector(0.2, 0.14, 1.0));
+		return K;
+	}
+
 	FContactMeshKit BuildRpg()
 	{
 		// RPG-7 proportions (~95 cm launcher + protruding PG-7V). Origin at the pistol-grip top, +X forward, +Z up.

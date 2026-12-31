@@ -23,6 +23,9 @@ namespace ContactMaps
 		bool bScenery = false;       // has an AContactMapScenery layout
 		bool bTest = false;          // the TEST map (unarmed non-combatant dummies)
 		int32 TerrainSeed = 20260612;
+		bool bTraining = false;      // the solo Training Range: its own main-menu entry, never hosted or voted for
+		/** A map a match can be played on: listed under PLAY and offered in the map vote. */
+		bool InRotation() const { return bScenery && !bTest && !bTraining; }
 	};
 
 	CONTACTSYSTEMS_API const TArray<FMapInfo>& Maps();
@@ -31,7 +34,11 @@ namespace ContactMaps
 	struct FPiece { FString Slug; FVector2D At; float YawDeg = 0.f; bool bBlocks = true; };
 	struct FRide { FString Slug; FVector2D At; float YawDeg = 0.f; };
 	/** One straight stretch of road. Segments with the same Path (>= 0) are consecutive stretches of one long road that the terrain is graded for. */
-	struct FRoad { FVector2D A; FVector2D B; float Width = 700.f; bool bAsphalt = false; int32 Path = -1; };
+	struct FRoad { FVector2D A; FVector2D B; float Width = 700.f; bool bAsphalt = false; int32 Path = -1; bool bDirt = false; };
+	/** A bank of earth raised out of the terrain along a line (cm): a range's backstop and boundary. */
+	struct FBerm { FVector2D A; FVector2D B; float Height = 400.f; float CrestHalfWidth = 150.f; float SlopeWidth = 1200.f; };
+	/** Standing water or mud along a line, HalfW either side of it. Level is the water's surface (world Z; unused for mud). */
+	struct FPool { FVector2D A; FVector2D B; float HalfW = 400.f; float Level = -25.f; };
 	/** One straight stretch of a named river / creek carved into the height field (cm). */
 	struct FRiverSeg { FVector2D A; FVector2D B; float HalfW = 1400.f; float Depth = 900.f; float Blend = 3200.f; };
 	struct FDummySpot { FVector2D At; float YawDeg = 0.f; int32 Behaviour = 0; int32 Faction = 0; };
@@ -52,6 +59,12 @@ namespace ContactMaps
 		TArray<FRoad> Roads;         // flat strips laid just over the terrain (gravel or asphalt)
 		TArray<FRiverSeg> Rivers;    // carved watercourses (hills/mountains stay; bases still flatten on top)
 		TArray<FDummySpot> Dummies;  // TEST map only
+		TArray<FBerm> Berms;         // banks of earth (the training range)
+		TArray<FBerm> Pits;          // the same shapes dug out of the ground instead
+		TArray<FPool> Ponds;         // shallow standing water (put it in a pit)
+		TArray<FPool> Muds;          // ground that is mud
+		FVector2D ClearHalf = FVector2D::ZeroVector;   // no trees within this half-size rectangle round the origin (0: only keep them off the pieces)
+		bool bSharedStart = false;   // both sides start together, facing +X
 		float StartX = 12000.f;      // side 0 starts at -StartX, side 1 at +StartX (cm)
 		float StartSpacing = 650.f;  // between neighbouring starts
 		int32 StartsPerSide = 8;
@@ -68,6 +81,9 @@ namespace ContactMaps
 
 	/** True where vegetation must not grow: under any piece, vehicle or start area of the layout. */
 	CONTACTSYSTEMS_API bool IsReserved(FName Id, double X, double Y);
+
+	/** True under any piece, vehicle or road of the layout. Open ground in the start areas is allowed, so grass blades can cover it. */
+	CONTACTSYSTEMS_API bool IsCoveredByStructure(FName Id, double X, double Y);
 }
 
 /** Placed once in a scenery level. Builds the layout on the server (models and vehicles replicate) and shapes the weather on every machine. */
@@ -79,7 +95,7 @@ class CONTACTSYSTEMS_API AContactMapScenery : public AActor
 public:
 	AContactMapScenery();
 
-	/** ContactMaps id of the layout ("village", "industrial", "town", "test"). */
+	/** ContactMaps id of the layout ("village", "industrial", "town", "training", "test"). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Contact|Map")
 	FName Layout = TEXT("village");
 

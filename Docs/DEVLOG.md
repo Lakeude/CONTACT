@@ -197,3 +197,45 @@
 - Phase 4 (part): `ContactFeedback` + `SHitFeedback`, client RPC `ClientHitConfirm` for the shooter, victim side from the replicated hit serial. `-ContactFeedbackDemo` shows it in a still.
 - Test changes: none loosened except the casing floor above. Suite 163/163, net smoke 3/3.
 - Not verified by a human: flight feel, the look of effects in motion, the hit marker in motion, any sound.
+
+## 2026-12-26 - Staying on their feet after a non-lethal hit
+- `FContactBalance` (ContactBody, plain code): inverted-pendulum balance controller. A hit shoves the body; the feet step to the capture point one at a time; trunk, arms and wound hand follow. Balance is lost (existing ragdoll) when the capture point is over 100 cm away (75 cm with a leg wound) or both legs are hit. A pose controller, not physics motors: those shook violently before.
+- Soldiers: any survivable hit over 350 J while standing or crouching staggers instead of the old 0.85-1.15 s `GoLimp`. No aiming, sprinting or climbing and 35 % speed until he has caught himself; he can still fire from the hip. Rifle and chest camera sway with the trunk (`FContactBodyMotion::StaggerOffset/StaggerTilt`). Kneeling, prone or in a vehicle: flinch only. In the air or mid-climb: limp, as before.
+- TEST dummies: head/neck drops them, the rest staggers. Their hit regions now come from the posed bones; the old height bands called the upper chest "Neck" and missed the head of a crouching dummy.
+- Test changes: the dummy knockdown test now shoots the head (a chest hit no longer drops it); the flinch test measures the chest relative to the body, because the shove now makes him step. New: `ContactBalanceTests.cpp` (4). Suite 179 passed, 11 failed; the same 11 failed before this change.
+- Not verified: the motion by a human, a real network connection.
+
+## 2026-12-26 - The stagger only delays the fall
+- Correction to the entry above, asked for by the user: nobody recovers his balance any more. `FContactBalance` gives him a time on his feet (1.6 s at 400 J to 1.1 s at 2200 J, x0.75 for a leg hit; each further round leaves 65 % of what remained). He holds it for the first 45 %, then topples (36 degree lean, knees giving, steps falling short) and the ragdoll takes over from that pose. Both legs hit or a step out of reach: at once, as before.
+- Players: limp for 1.6 s (`AContactSoldier::DownSeconds`), then up again if conscious. TEST dummies: down for 10 s, as with a headshot; the walk back to their spot after a recovery is gone.
+- Test changes: the four `Contact.Balance` tests asserted recovery and were rewritten for the fall (including no jump when the ragdoll takes over); the flinch test waits until he is up again and allows 150 cm of travel instead of 60. Suite 179 passed, 11 failed, the same 11 as before.
+- Seen in stills (struggling, going over, on the ground). Not verified: the motion by a human, a real network connection.
+
+## 2026-12-26 - A more believable fall
+- Asked for by the user ("too unrealistic"). Stagger: he curls over the wound, arms stay close, one knee gives, steps are low and uneven, noise instead of sine waves. Seeded from the hit location in whole cm, so machines agree without sending anything more.
+- Handover to the ragdoll: the bodies take over the speed of the animation, joint drives hold the pose and fade in 0.8 s, and the visible body blends from its last drawn pose. Getting up starts from the ground (`DownLevel`, prone or kneeling by how he lies), with the rifle in his hand. Dummies get up where they lie and walk back.
+- What made ragdolls stiff, thrown about and trembling, all fixed in `StartRagdoll`: (1) joint projection adds momentum (a body drifting in zero gravity sped up by itself), now off; (2) the mannequin has two extra joints from the calves to the pelvis that fight the hips and knees and threw him sideways at 3 m/s, now removed; (3) its knees bend 72 degrees and 48 the wrong way, and its elbows turn about the wrong axis for our arms: `FitJointLimits` lays both hinges where the limb bends, 0 to 140 degrees, and lets every joint keep the pose he was in; (4) the thin trunk bodies overshoot, so their inertia is x3; (5) `BuckleKnees` gives one push at the knees; (6) `UpdateRest` adds drag once he is down and puts the body to sleep.
+- More solver iterations and 120 Hz steps did not help the trembling.
+- Test changes: new `NoTwoHitsLookAlikeButEveryMachineSeesTheSameOne`; checks on stillness (also for a dead weight), the handover, the get-up and the rifle. The flinch test allows 200 cm of travel instead of 150 (he now gets up where he fell, measured 119) and waits longer; the dummy get-up test waits 13 s. Suite 180 passed, 11 failed; the same 11 failed before this work.
+- Seen in stills only. Not watched in motion by a person, not tried over a real connection.
+
+## 2026-12-26 - Hands on the pistols
+- The firing hand lay along the right side of the grip and left the back of it bare; the support hand clamped the fingers from the side, clear of the grip. `AContactSoldier::BuildHold` now has its own firing-hand seat for sidearms, and `SeatPalm` takes a separate gap for the heel of the hand.
+- Seated that deep with the rifle's elbows, the wrists bent 54 to 67 degrees. `FContactRetargetProxy::EvaluateTarget` lets the elbows hang closer in for a sidearm only.
+- `contact.chase` 16 to 19: close views of the grip from behind, above, behind left and front left.
+- New test: `Contact.Body.BothHandsSitOnEveryPistolWithoutTwistingAnArm`. Full run: 181 passed, 11 failed, the same 11 as before the work.
+
+## 2026-12-26 - Hands trailing the gun
+- The hands were one frame behind any weapon that moved: 1 cm in a slow turn, up to 14 cm in a fast one while aiming. The engine calls the animation proxy's `PreUpdate` (which copied the inputs) before `NativeUpdateAnimation` (which fills them), so the arms were solved for the previous frame's gun. `UContactAnimInstance::NativeUpdateAnimation` now passes the fresh inputs on.
+- Measured after: 0.00 cm in the running game with a carbine and a pistol, turning and nodding, hip and aimed, with uneven frame times. In the test the one exception is the left hand on the carbine, walking while aimed: up to 0.5 cm.
+- New test: `Contact.Body.TheHandsStayOnTheGunWhileItMoves`. Full run: 182 passed, the same 11 failed.
+
+## 2026-12-27 - Weapons that meet the world
+- New `FContactWeaponContact` (ContactSystems). The gun's outline is measured once from its model into a few swept balls; each frame the least displacement that clears all of them is searched for, now and a moment ahead, along one of three ways: down, across the body, up. `AContactSoldier::ComputeHands` applies it, so hands, magazine and muzzle follow.
+- The way is chosen from where the person is going, not from the first touch: at a high wall down, over a low one up. Changing way half way in is rare and waits if something stands between.
+- `TryFire` and `PullTrigger` refuse while the barrel is more than 15 degrees off; otherwise the shot turns with it. Sights are judged from the sighted pose itself, so they do not flicker.
+- Vehicles: drawn meshes become query-only solids (`WeaponSolidChannel`) while somebody armed is within 4 m, since the chassis box is not the shape that is seen.
+- Found on the way: against a wall the chest lens (24 cm out, near plane 10 cm) was inside it and looked through. `AContactCharacter::KeepLensOutOfWalls` presses it back. A grenade thrown at a wall could start on the far side of it; it now starts on this side.
+- Soldiers over 30 m from the camera are solved about 12 times a second instead of every frame.
+- Measured in the wall, corner, doorway and stance tests: no vertex of the gun inside anything (0.00 cm), at most 6.1 cm and 15.6 degrees in a frame. House: 15 of 3600 frames cross something. One solve in a house: 0.9 ms.
+- Full run: 186 passed, 11 failed, the same 11 as before the work. Two captures died because the machine's paging file was full, not in game code; both worked when repeated.

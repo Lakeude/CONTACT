@@ -106,6 +106,14 @@ public:
 	void ApplyToScene();
 
 	UPROPERTY() TObjectPtr<class UDirectionalLightComponent> Sun;
+	/** Moonlight after sunset, so the night stays readable instead of going pitch black. */
+	UPROPERTY() TObjectPtr<class UDirectionalLightComponent> Moon;
+	/** The visible moon: a sphere carrying NASA's 4096 x 2048 lunar colour map, moving across the night sky with the moonlight. */
+	UPROPERTY() TObjectPtr<class UProceduralMeshComponent> MoonDisc;
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> MoonMaterial;
+	/** Direction from the camera toward the moon (unit vector). */
+	FVector GetMoonDirection() const { return MoonDirection; }
+	UProceduralMeshComponent* GetMoonDisc() const { return MoonDisc; }
 	UPROPERTY() TObjectPtr<class USkyLightComponent> Sky;
 	UPROPERTY() TObjectPtr<class UExponentialHeightFogComponent> Fog;
 	UPROPERTY() TObjectPtr<class USkyAtmosphereComponent> Atmosphere;
@@ -128,6 +136,9 @@ public:
 
 private:
 	void TickLightning(float DeltaTime);
+	void BuildMoonDisc();
+	void UpdateMoon(const FContactEnvironment& Env, float Night);
+	FVector MoonDirection = FVector(0.6, 0.3, 0.74);
 	UPROPERTY() TObjectPtr<UContactPrecipitationComponent> Rain;
 	UPROPERTY() TObjectPtr<UContactPrecipitationComponent> Snow;
 	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Lightning;

@@ -38,6 +38,10 @@ namespace ContactTerrain
 	CONTACTSYSTEMS_API void ClearCraters();
 	/** 0..1 how wet a procedural river channel is at this point (for mud / shallow water layers). */
 	CONTACTSYSTEMS_API float RiverWetness(int32 Seed, double X, double Y);
+	/** True when a water surface exists at (X, Y) (above or slightly under the bank). OutWaterZ is world Z in cm. */
+	CONTACTSYSTEMS_API bool WaterLevelAt(int32 Seed, double X, double Y, double TerrainH, double& OutWaterZ);
+	/** Returns water depth (cm, > 0 when submerged) at WorldPos using the world's active terrain streamer, or 0 if dry. */
+	CONTACTSYSTEMS_API float GetWaterDepthAt(const UWorld* World, const FVector& WorldPos, double* OutWaterZ = nullptr);
 }
 
 UCLASS()
@@ -87,7 +91,7 @@ public:
 	bool bUseAllPlayers = true;
 
 private:
-	struct FTile { TObjectPtr<UProceduralMeshComponent> Mesh; int32 Lod = -1; bool bCollision = false; };
+	struct FTile { TObjectPtr<UProceduralMeshComponent> Mesh; TObjectPtr<UProceduralMeshComponent> WaterMesh; int32 Lod = -1; bool bCollision = false; };
 	void CollectViewers(TArray<FVector>& Out) const;
 	void CollectAnchors(TArray<FVector>& Out) const;
 	static int32 LodForDistance(float DistCm);

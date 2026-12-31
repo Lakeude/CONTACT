@@ -109,8 +109,11 @@ void UContactPrecipitationComponent::Update(const FVector& CameraLocation, const
 		Material->SetScalarParameterValue(TEXT("Intensity"), Intensity);
 		// Unlit, so it must be dimmed with the daylight or rain would glow at night.
 		const float Daylight = FMath::Clamp(Env.SunElevationDeg / 12.f, 0.f, 1.f);
-		Material->SetScalarParameterValue(TEXT("Brightness"), FMath::Lerp(0.12f, 3.2f, Daylight) * FMath::Lerp(1.f, 0.55f, Env.CloudCover));
-		Material->SetScalarParameterValue(TEXT("Alpha"), Kind == ContactPrecip::EKind::Snow ? 1.f : 0.32f);
+		// Raindrops are transparent and only catch light from the sky, so streaks stay faint and slightly darker than the background haze.
+		Material->SetScalarParameterValue(TEXT("Brightness"), Kind == ContactPrecip::EKind::Snow
+			? FMath::Lerp(0.12f, 3.2f, Daylight) * FMath::Lerp(1.f, 0.55f, Env.CloudCover)
+			: FMath::Lerp(0.06f, 1.1f, Daylight) * FMath::Lerp(1.f, 0.7f, Env.CloudCover));
+		Material->SetScalarParameterValue(TEXT("Alpha"), Kind == ContactPrecip::EKind::Snow ? 1.f : 0.18f);
 		if (CVarPrecipDebug.GetValueOnGameThread() != 0 || FParse::Param(FCommandLine::Get(), TEXT("ContactPrecipDebug")))
 		{
 			Material->SetScalarParameterValue(TEXT("Alpha"), 10.f);

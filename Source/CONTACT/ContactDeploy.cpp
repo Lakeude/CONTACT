@@ -1,11 +1,10 @@
-// CONTACT - CoreGame: the role, loadout and squad screen (L in a match; the same role list is on the main menu's Deploy page).
-//
-// The server decides everything: this screen only asks (ServerChooseRole, ServerCreateSquad, ServerJoinSquad, ServerLeaveSquad) and shows what the
-// replicated state says. Squad leader is greyed out until the player is the leader of a squad of their own.
+// CONTACT - CoreGame: in-match deploy (role/loadout/squad) and the pre-match map vote screen.
 
 #include "ContactMenu.h"
 #include "ContactUIKit.h"
 #include "ContactPlayerController.h"
+#include "ContactGameState.h"
+#include "ContactMapScenery.h"
 #include "ContactRoles.h"
 #include "ContactSquad.h"
 #include "ContactUserSettings.h"
@@ -17,6 +16,7 @@
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SBoxPanel.h"
+#include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 
 using namespace ContactUIKit;
@@ -37,6 +37,8 @@ namespace
 
 	TSharedPtr<SWidget> GDeployWidget;
 	TWeakObjectPtr<APlayerController> GDeployPC;
+	TSharedPtr<SWidget> GMapVoteWidget;
+	TWeakObjectPtr<APlayerController> GMapVotePC;
 }
 
 namespace ContactUI
@@ -295,10 +297,235 @@ namespace ContactUI
 	{
 		if (!PC || !PC->IsLocalController() || !GEngine || !GEngine->GameViewport) { return; }
 		if (IsDeployOpen()) { CloseDeploy(PC); return; }
+		if (IsMapVoteOpen()) { return; }   // vote first
 		TWeakObjectPtr<APlayerController> W(PC);
 		GDeployPC = PC;
 		GDeployWidget = SNew(SLoadoutScreen, W, [W]() { CloseDeploy(W.Get()); });
 		GEngine->GameViewport->AddViewportWidgetContent(GDeployWidget.ToSharedRef(), 90);
+		PC->SetIgnoreLookInput(true);
+		PC->bShowMouseCursor = true;
+		FInputModeGameAndUI Mode; Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock); Mode.SetHideCursorDuringCapture(false);
+		PC->SetInputMode(Mode);
+	}
+
+	bool IsMapVoteOpen() { return GMapVoteWidget.IsValid(); }
+
+	void CloseMapVote(APlayerController* PC)
+	{
+		if (GMapVoteWidget.IsValid() && GEngine && GEngine->GameViewport) { GEngine->GameViewport->RemoveViewportWidgetContent(GMapVoteWidget.ToSharedRef()); }
+		GMapVoteWidget.Reset();
+		if (!PC) { PC = GMapVotePC.Get(); }
+		GMapVotePC.Reset();
+		if (PC && !IsDeployOpen())
+		{
+			PC->SetIgnoreLookInput(false);
+			PC->bShowMouseCursor = false;
+			FInputModeGameOnly Mode; PC->SetInputMode(Mode);
+		}
+	}
+
+	void ShowMapVote(APlayerController* PC)
+	{
+		if (!PC || !PC->IsLocalController() || !GEngine || !GEngine->GameViewport) { return; }
+		if (IsMapVoteOpen()) { return; }
+		if (IsDeployOpen()) { CloseDeploy(PC); }
+		TWeakObjectPtr<APlayerController> W(PC);
+		GMapVotePC = PC;
+
+		TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+		const AContactGameState* GS0 = PC->GetWorld() ? PC->GetWorld()->GetGameState<AContactGameState>() : nullptr;
+		const int32 N = GS0 ? GS0->MapVoteOptions.Num() : 0;
+		for (int32 i = 0; i < N; ++i)
+		{
+			const FName Id = GS0->MapVoteOptions[i].Id;
+			const ContactMaps::FMapInfo* Info = ContactMaps::FindMap(Id);
+			const FString Title = Info ? FString(Info->Title).ToUpper() : Id.ToString().ToUpper();
+			const FString Blurb = Info ? FString(Info->Blurb) : FString();
+			const TArray<FTransform> S0 = ContactMaps::StartsFor(Id, 0), S1 = ContactMaps::StartsFor(Id, 1);
+			const double GapKm = (S0.Num() > 0 && S1.Num() > 0) ? FVector::Dist2D(S0[0].GetLocation(), S1[0].GetLocation()) * 0.00001 : 0.0;
+
+			TSharedRef<SClickable> Card = SNew(SClickable)
+				.Selected_Lambda([W, Id]()
+				{
+					const AContactPlayerController* C = Cast<AContactPlayerController>(W.Get());
+					return C && C->LocalMapVote == Id;
+				})
+				.OnClicked(FSimpleDelegate::CreateLambda([W, Id]()
+				{
+					PlayClick();
+					if (AContactPlayerController* C = Cast<AContactPlayerController>(W.Get()))
+					{
+						C->LocalMapVote = Id;
+						C->ServerVoteMap(Id);
+					}
+				}));
+			Card->SetContent(SNew(SBox).Padding(FMargin(14, 12))
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(SBox).HeightOverride(190.f)
+						[ SNew(SMapSketch).MapId(Id).Width(300.f).Height(190.f) ]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 0)
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[ Label(Title, 17, Ink, true) ]
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+						[
+							LiveLabel([W, Id]()
+							{
+								const AContactPlayerController* C = Cast<AContactPlayerController>(W.Get());
+								return (C && C->LocalMapVote == Id) ? FString(TEXT("VOTED")) : FString();
+							}, 10, Green, true)
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 0)
+					[
+						Label(GapKm > 0.1 ? FString::Printf(TEXT("%.1f km between bases"), GapKm) : TEXT("Tactical sector"), 11, Amber, true)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 10)
+					[
+						SNew(SBox).MinDesiredHeight(38.f)
+						[ SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(Blurb)).Font(Font(11)).ColorAndOpacity(FSlateColor(Dim)) ]
+					]
+					// Live vote share bar with 50% majority threshold tick.
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(SBox).HeightOverride(8.f)
+						[
+							SNew(SOverlay)
+							+ SOverlay::Slot()[ SNew(SBorder).BorderImage(White()).BorderBackgroundColor(FLinearColor(0.08f, 0.10f, 0.12f, 0.95f)) ]
+							+ SOverlay::Slot()
+							[
+								SNew(SHorizontalBox)
+								+ SHorizontalBox::Slot()
+								.FillWidth(TAttribute<float>::CreateLambda([W, Id]()
+								{
+									const AContactGameState* GS = W.IsValid() && W->GetWorld() ? W->GetWorld()->GetGameState<AContactGameState>() : nullptr;
+									if (!GS) { return 0.f; }
+									const int32 Total = FMath::Max(1, GS->GetHumanPlayerCount());
+									for (const FContactMapVoteOption& O : GS->MapVoteOptions) { if (O.Id == Id) { return FMath::Clamp(float(O.Votes) / float(Total), 0.f, 1.f); } }
+									return 0.f;
+								}))
+								[
+									SNew(SBorder).BorderImage(White())
+									.BorderBackgroundColor_Lambda([W, Id]() -> FSlateColor
+									{
+										const AContactGameState* GS = W.IsValid() && W->GetWorld() ? W->GetWorld()->GetGameState<AContactGameState>() : nullptr;
+										if (GS && GS->bMapVoteMajority && GS->MapVoteWinner == Id) { return FSlateColor(Green); }
+										return FSlateColor(Amber);
+									})
+								]
+								+ SHorizontalBox::Slot()
+								.FillWidth(TAttribute<float>::CreateLambda([W, Id]()
+								{
+									const AContactGameState* GS = W.IsValid() && W->GetWorld() ? W->GetWorld()->GetGameState<AContactGameState>() : nullptr;
+									if (!GS) { return 1.f; }
+									const int32 Total = FMath::Max(1, GS->GetHumanPlayerCount());
+									for (const FContactMapVoteOption& O : GS->MapVoteOptions) { if (O.Id == Id) { return FMath::Clamp(1.f - float(O.Votes) / float(Total), 0.f, 1.f); } }
+									return 1.f;
+								}))
+								[ SNullWidget::NullWidget ]
+							]
+							+ SOverlay::Slot().HAlign(HAlign_Center)
+							[ SNew(SBox).WidthOverride(2.f)[ SNew(SBorder).BorderImage(White()).BorderBackgroundColor(FLinearColor(1, 1, 1, 0.70f)) ] ]
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0)
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.f)
+						[
+							LiveLabel([W, Id]()
+							{
+								const AContactGameState* GS = W.IsValid() && W->GetWorld() ? W->GetWorld()->GetGameState<AContactGameState>() : nullptr;
+								if (!GS) { return FString(TEXT("0 votes")); }
+								const int32 Total = FMath::Max(1, GS->GetHumanPlayerCount());
+								int32 V = 0;
+								for (const FContactMapVoteOption& O : GS->MapVoteOptions) { if (O.Id == Id) { V = O.Votes; break; } }
+								return FString::Printf(TEXT("%d %s"), V, V == 1 ? TEXT("vote") : TEXT("votes"));
+							}, 12, Ink, true)
+						]
+						+ SHorizontalBox::Slot().AutoWidth()
+						[
+							LiveLabel([W, Id]()
+							{
+								const AContactGameState* GS = W.IsValid() && W->GetWorld() ? W->GetWorld()->GetGameState<AContactGameState>() : nullptr;
+								if (!GS) { return FString(TEXT("0%")); }
+								const int32 Total = FMath::Max(1, GS->GetHumanPlayerCount());
+								int32 V = 0;
+								for (const FContactMapVoteOption& O : GS->MapVoteOptions) { if (O.Id == Id) { V = O.Votes; break; } }
+								return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(100.f * float(V) / float(Total)));
+							}, 12, Amber, true)
+						]
+					]
+				]);
+			Row->AddSlot().FillWidth(1.f).Padding(i == 0 ? 0.f : 12.f, 0.f, 0.f, 0.f)[ Card ];
+		}
+
+		TSharedRef<SVerticalBox> Panel = SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Bottom)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()[ Label(TEXT("NEXT OPERATION  //  MAP VOTE"), 12, Amber, true) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 0)[ Label(TEXT("SELECT BATTLEFIELD"), 32, Ink, true) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 0)
+					[
+						LiveLabel([W]()
+						{
+							const AContactGameState* GS = W.IsValid() && W->GetWorld() ? W->GetWorld()->GetGameState<AContactGameState>() : nullptr;
+							const int32 Total = GS ? FMath::Max(1, GS->GetHumanPlayerCount()) : 1;
+							const int32 Need = (Total / 2) + 1;
+							return FString::Printf(TEXT("Instant auto-pick when more than 50%% of players vote for a map (%d of %d needed)."), Need, Total);
+						}, 12, Dim)
+					]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SNew(SBorder).BorderImage(White())
+					.BorderBackgroundColor_Lambda([W]() -> FSlateColor
+					{
+						const AContactGameState* GS = W.IsValid() && W->GetWorld() ? W->GetWorld()->GetGameState<AContactGameState>() : nullptr;
+						return FSlateColor(GS && GS->bMapVoteMajority ? FLinearColor(0.08f, 0.30f, 0.14f, 0.92f) : FLinearColor(0.06f, 0.08f, 0.10f, 0.92f));
+					})
+					.Padding(FMargin(18, 10))
+					[
+						SNew(STextBlock)
+						.Font(Font(16, true))
+						.ColorAndOpacity_Lambda([W]() -> FSlateColor
+						{
+							const AContactGameState* GS = W.IsValid() && W->GetWorld() ? W->GetWorld()->GetGameState<AContactGameState>() : nullptr;
+							return FSlateColor(GS && GS->bMapVoteMajority ? Green : Amber);
+						})
+						.Text_Lambda([W]()
+						{
+							const AContactGameState* GS = W.IsValid() && W->GetWorld() ? W->GetWorld()->GetGameState<AContactGameState>() : nullptr;
+							if (!GS || !GS->bMapVoteActive) { return FText::FromString(TEXT("DEPLOYING…")); }
+							const float Left = FMath::Max(0.f, GS->MapVoteEndsAt - W->GetWorld()->GetTimeSeconds());
+							if (GS->bMapVoteMajority)
+							{
+								const ContactMaps::FMapInfo* WinInfo = ContactMaps::FindMap(GS->MapVoteWinner);
+								const FString WName = WinInfo ? FString(WinInfo->Title).ToUpper() : GS->MapVoteWinner.ToString().ToUpper();
+								return FText::FromString(FString::Printf(TEXT("MAJORITY: %s  ·  %.0f s"), *WName, Left));
+							}
+							return FText::FromString(FString::Printf(TEXT("%.0f s REMAINING"), Left));
+						})
+					]
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 14, 0, 18)[ Rule(FLinearColor(Amber.R, Amber.G, Amber.B, 0.45f), 1.f) ]
+			+ SVerticalBox::Slot().AutoHeight()[ Row ];
+
+		GMapVoteWidget = SNew(SBorder).BorderImage(White()).BorderBackgroundColor(FLinearColor(0, 0, 0, 0.72f)).HAlign(HAlign_Center).VAlign(VAlign_Center)
+			[
+				SNew(SBox).WidthOverride(1060.f).Padding(FMargin(28, 32))
+				[ FramePlate(Panel, FMargin(30, 24)) ]
+			];
+		GEngine->GameViewport->AddViewportWidgetContent(GMapVoteWidget.ToSharedRef(), 95);
 		PC->SetIgnoreLookInput(true);
 		PC->bShowMouseCursor = true;
 		FInputModeGameAndUI Mode; Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock); Mode.SetHideCursorDuringCapture(false);

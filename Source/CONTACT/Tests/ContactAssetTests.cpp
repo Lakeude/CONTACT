@@ -8,6 +8,7 @@
 #include "ContactModels.h"
 #include "ContactModelProp.h"
 #include "ContactSoldier.h"
+#include "ContactSoldierBody.h"
 #include "ContactVehicle.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -35,7 +36,7 @@ namespace
 		{ TEXT("tracked-infantry-fighting-vehicle"), 500, 950, 200, 400 },
 		{ TEXT("utility-helicopter"), 800, 2000, 250, 700 },
 		{ TEXT("light-helicopter"), 600, 1700, 200, 500 },
-		{ TEXT("vintage-prop-fighter"), 700, 1600, 250, 600 },
+		{ TEXT("vintage-prop-fighter"), 700, 1700, 250, 600 },   // the slug now loads the delta-wing jet: 16.2 m long, 5.0 m to the fin
 		{ TEXT("scots-pine"), 300, 2000, 800, 3500 },
 		{ TEXT("silver-birch"), 300, 2000, 600, 3000 },
 		{ TEXT("military-guard-tower"), 200, 1700, 400, 1500 },   // the model includes its barrier gate
@@ -105,7 +106,7 @@ bool FContactRiflePitchWrapTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContactWornGearTest, "Contact.Assets.SoldierWearsHelmetVestPackBeltAndKneePadsOnTheRightBones", ContactAssetFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContactWornGearTest, "Contact.Assets.SoldierWearsHisKitOnTheBodyMeshAndNotTwice", ContactAssetFlags)
 bool FContactWornGearTest::RunTest(const FString& Parameters)
 {
 	FContactTestWorld T;
@@ -116,36 +117,20 @@ bool FContactWornGearTest::RunTest(const FString& Parameters)
 	T.Tick(10);
 	USkeletalMeshComponent* SK = S->GetMesh();
 	if (!TestTrue(TEXT("the soldier has the skeletal body"), S->HasSkeletalBody() && SK)) { return false; }
-	const TArray<TObjectPtr<UProceduralMeshComponent>>& Gear = S->GetWornGear();
-	if (!TestEqual(TEXT("six pieces of kit are worn (helmet, carrier, pack, belt, two knee pads)"), Gear.Num(), 6)) { return false; }
 
-	const FVector Forward = S->GetActorForwardVector();
-	for (const UProceduralMeshComponent* G : Gear)
-	{
-		if (!TestNotNull(TEXT("gear component"), G)) { continue; }
-		const FName Bone = G->GetAttachSocketName();
-		TestTrue(*FString::Printf(TEXT("%s rides the body skeleton"), *G->GetName()), G->GetAttachParent() == SK && SK->GetBoneIndex(Bone) != INDEX_NONE);
-		TestTrue(*FString::Printf(TEXT("%s has geometry"), *G->GetName()), G->GetNumSections() > 0);
-		const FBox Box = G->Bounds.GetBox();
-		const FVector Centre = Box.GetCenter();
-		const FVector BoneWorld = SK->GetBoneLocation(Bone, EBoneSpaces::WorldSpace);
-		// Each piece sits on its bone (a helmet is a hand-span above the head joint; a pack is the depth of a body behind the spine).
-		TestTrue(*FString::Printf(TEXT("%s is within 40 cm of bone %s (%.0f)"), *G->GetName(), *Bone.ToString(), FVector::Dist(Centre, BoneWorld)), FVector::Dist(Centre, BoneWorld) < 40.f);
-		const FVector Size = Box.GetSize();
-		if (G->GetName() == TEXT("Helmet"))
-		{
-			TestTrue(*FString::Printf(TEXT("helmet is head-sized: %.0f x %.0f x %.0f cm"), Size.X, Size.Y, Size.Z), Size.GetMax() > 20.f && Size.GetMax() < 36.f && Size.Z > 14.f && Size.Z < 30.f);
-			TestTrue(TEXT("the helmet is above the shoulders"), Centre.Z > S->GetActorLocation().Z + 40.f);
-		}
-		else if (G->GetName() == TEXT("PatrolPack"))
-		{
-			TestTrue(TEXT("the pack is on the back, not the chest"), FVector::DotProduct(Centre - S->GetActorLocation(), Forward) < -10.f);
-		}
-		else if (G->GetName() == TEXT("PlateCarrier"))
-		{
-			TestTrue(TEXT("the carrier wraps the chest at its width"), Size.Y > 28.f && Size.Y < 50.f);
-		}
-	}
+	// The Grab3D soldier (Docs/ASSETS.md) is modelled wearing his helmet, carrier, pouches, belt and pads, so DressSkeleton builds nothing:
+	// a second, code-built set would sit inside the modelled one and show through it.
+	const UContactSoldierBodyComponent* Body = S->FindComponentByClass<UContactSoldierBodyComponent>();
+	if (!TestTrue(TEXT("the imported soldier body is bound"), Body && Body->IsBound())) { return false; }
+	TestTrue(TEXT("he faces the way he walks and his left side is on his left"), Body->IsHandednessCorrect());
+	TestEqual(TEXT("no procedural kit is layered over the modelled kit"), S->GetWornGear().Num(), 0);
+
+	// The kit is only on him if the body is: a bound mesh of roughly a soldier's height, standing where the actor does.
+	const FBox Box = Body->Bounds.GetBox();
+	const FVector Size = Box.GetSize();
+	AddInfo(FString::Printf(TEXT("body %.0f x %.0f x %.0f cm, centred %.0f cm above the actor"), Size.X, Size.Y, Size.Z, Box.GetCenter().Z - S->GetActorLocation().Z));
+	TestTrue(*FString::Printf(TEXT("he is a man's height with his kit on (%.0f cm)"), Size.Z), Size.Z > 150.f && Size.Z < 210.f);
+	TestTrue(TEXT("he stands where the soldier stands"), FVector::Dist2D(Box.GetCenter(), S->GetActorLocation()) < 60.f);
 	return true;
 }
 

@@ -9,6 +9,8 @@
 
 #include "CoreMinimal.h"
 #include "ContactActionPose.h"
+#include "ContactBalance.h"
+#include "ContactHold.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "AnimNodes/AnimNode_BlendSpacePlayer.h"
@@ -67,12 +69,35 @@ struct FContactAnimInputs
 	float FootTiltRollDeg[2] = { 0.f, 0.f };
 	// A carried two-handed item (rifle): both wrists are brought to its grips.
 	bool bHasHeldItem = false;
+	float AimBrace = 0.f;          // 0 at the hip, 1 with the sights up: aimed elbows drop so the arms sit lower in view
 	FTransform HeldItemWorld;
 	FVector HeldRightGripLocal = FVector::ZeroVector;
 	FVector HeldLeftGripLocal = FVector::ZeroVector;
+	bool bHasHoldSeat = false;
+	float HoldLeanDeg = 0.f;       // trunk lean into the weapon, +forward
+	FVector HoldLeftWristLocal = FVector::ZeroVector;
+	FVector HoldRightWristLocal = FVector::ZeroVector;
+	FVector HoldLeftFingerLocal = FVector::ForwardVector;
+	FVector HoldLeftKnuckleLocal = FVector::ForwardVector;
+	FVector HoldRightFingerLocal = FVector::ForwardVector;
+	FVector HoldRightKnuckleLocal = FVector::ForwardVector;
+	float HoldGuardLeft = -2.4f;
+	float HoldGuardRight = 2.4f;
+	float HoldGuardBottom = 4.4f;
+	float HoldGuardTop = 9.2f;
+	float HoldGripLeft = -1.7f;
+	float HoldGripRight = 1.7f;
+	float HoldGripBack = -1.5f;
+	float HoldGripFront = 2.6f;
+	float HoldGripBottom = -9.f;
+	float HoldGripTop = -2.f;
+	FContactHold Hold;
 	// The left wrist is somewhere else for a moment (holding a magazine, keying the radio): world space.
 	bool bLeftHandOverride = false;
 	FVector LeftHandOverrideWorld = FVector::ZeroVector;
+	bool bLeftHandHoldsMagazine = false;
+	FVector LeftOverrideFingerWorld = FVector::ForwardVector;
+	FVector LeftOverrideKnuckleWorld = FVector::UpVector;
 	// How far each finger is closed, 0 (straight) .. 1 (fully curled): thumb, index, middle, ring, pinky; left hand then right hand.
 	// The default is a relaxed hand: a slight, graded curl (little finger most), not a flat board.
 	float HandCurl[2][5] = { { 0.22f, 0.18f, 0.24f, 0.30f, 0.36f }, { 0.22f, 0.18f, 0.24f, 0.30f, 0.36f } };
@@ -80,6 +105,12 @@ struct FContactAnimInputs
 	FContactActionPose Action;
 	// The flinch of a body that has just been hit.
 	FContactHitReaction Hit;
+	// The same body catching its balance: hips, trunk, feet, arms and the hand on the wound.
+	FContactStaggerPose Stagger;
+	/** Standing still with the small movements of a living person: breathing, weight shifts, arms and fingers. */
+	bool bIdleMotion = false;
+	float IdleMotionTime = 0.f;
+	float IdleMotionSeed = 0.f;
 };
 
 namespace ContactFingers

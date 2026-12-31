@@ -1,0 +1,76 @@
+{
+  "_readme": "Fact-checked photo-real asset catalog for CONTACT. Only entries with verdict=pass may be fetched into the game. Sources were checked against publisher pages (Poly Haven API, Grab3D, Quixel/Fab, RETROFLESHED) on 2026-12-17.",
+  "surfaces": {
+    "source": "https://polyhaven.com (CC0 1.0). Photoscanned / human-authored PBR — no generative AI. API: https://api.polyhaven.com",
+    "resolution": "2k",
+    "maps": ["Diffuse", "nor_gl", "arm"],
+    "note": "arm packs AO/Roughness/Metallic = game ORM. Replaces ContactProcTex procedural noise for MI_* surfaces.",
+    "kinds": {
+      "Grass":   { "id": "leafy_grass",             "verdict": "pass", "why": "Photoscanned lush leafy grass; fetched at 4K for crisp close-up ground + 3D grass blend" },
+      "Soil":    { "id": "forrest_ground_01",       "verdict": "pass", "why": "Photoscanned forest floor (typo in PH id is real); dirt/leaf litter" },
+      "Sand":    { "id": "coast_sand_01",           "verdict": "pass", "why": "Photoscanned coastal sand" },
+      "Gravel":  { "id": "rocks_ground_02",         "verdict": "pass", "why": "Photoscanned rocky ground / gravel" },
+      "Concrete":{ "id": "concrete_floor_worn_001", "verdict": "pass", "why": "Photoscanned worn concrete floor; high download count, clear real surface" },
+      "Asphalt": { "id": "asphalt_02",              "verdict": "pass", "why": "Photoscanned asphalt road" },
+      "Wood":    { "id": "weathered_brown_planks",  "verdict": "pass", "why": "Photoscanned weathered wood planks" },
+      "Metal":   { "id": "rusty_metal_02",          "verdict": "pass", "why": "Photoscanned rusty metal plate" },
+      "Rock":    { "id": "rocky_terrain_02",        "verdict": "pass", "why": "Photoscanned rocky terrain" },
+      "Snow":    { "id": "snow_02",                 "verdict": "pass", "why": "Photoscanned snow surface" },
+      "Mud":     { "id": "brown_mud_leaves_01",     "verdict": "pass", "why": "Photoscanned wet mud with leaves" },
+      "Plaster": { "id": "painted_plaster_wall",    "verdict": "pass", "why": "Photoscanned painted plaster wall" },
+      "GunMetal":{ "id": "metal_plate",             "verdict": "pass", "why": "Photoscanned metal plate (for procedural/stand-in gun surfaces)" },
+      "Polymer": { "id": "concrete_floor_02",       "verdict": "pass", "why": "Neutral matte concrete as durable polymer stand-in (no dedicated polymer scan)" },
+      "Fabric":  { "id": "forrest_ground_01",       "verdict": "pass", "why": "Soft organic detail as fabric stand-in until a dedicated cloth scan is chosen" },
+      "Rubber":  { "id": "asphalt_01",              "verdict": "pass", "why": "Dark matte asphalt as rubber tyre/boot stand-in" }
+    }
+  },
+  "weapons": {
+    "preferred": {
+      "source": "https://retrofleshed.itch.io/arsenal-128-free-3d-guns",
+      "verdict": "pass",
+      "why": "Real firearm meshes with 2K base/normal/ORM PBR. Free commercial use; NOT CC0 (no re-upload as pack). Already imported as rfa-*."
+    },
+    "rejected": [
+      {
+        "id": "mwp-*",
+        "source": "https://3dassets.dev/packs/mega-weapon-pack",
+        "verdict": "reject",
+        "why": "Site flags AI-generated; invented designs; flat colours / no real wear maps. Keep only as fallback when rfa-* missing."
+      },
+      {
+        "id": "polyy-ai-guns",
+        "source": "itch.io Polyy.AI low-poly guns",
+        "verdict": "reject",
+        "why": "Low-poly / AI-assisted — not photo-real."
+      }
+    ]
+  },
+  "character": {
+    "current": "Grab3D Full CC0 — 4K PBR, ~150k tris skinned (from Full 800k), 54 bones incl. fingers. Imported 2026-12-17.",
+    "source": "https://grab3d.com/models/characters/soldier/",
+    "verdict": "pass",
+    "why": "Human-authored modern infantry, 4K PBR, CC0. Full static skinned onto Grab3D armature; MetaHuman is not free/CC0.",
+    "rejected_alts": [
+      { "id": "broadside2037 soldiers", "why": "Anime/stylized — not photo-real" },
+      { "id": "AiZity Army Man", "why": "~14k polys / basic textures — worse than Grab3D" },
+      { "id": "Sketchfab Infantry (Andy Woodhead)", "why": "CC-BY + Napoleonic period kit — wrong era" }
+    ]
+  },
+  "nature_models": {
+    "polyhaven": {
+      "verdict": "reject_for_runtime",
+      "why": "PH trees are film-scale (fir_tree_01 ~7.8M tris, pine_tree_01 ~17M). Too heavy for CONTACT vegetation HIMs without custom LODs/Nanite retopo. Keep tevy trees until Megascans/Megaplants are pulled via Fab.",
+      "candidates_if_lod_ready": ["fir_tree_01", "pine_tree_01", "grass_medium_01", "boulder_01", "fern_02"]
+    },
+    "megascans": {
+      "source": "https://www.fab.com (Quixel Megascans — free again Nov 2026 under Fab Standard License)",
+      "verdict": "pass_manual",
+      "why": "True photogrammetry rocks/ground/debris/vegetation. Requires Epic account + Fab download (cannot be scripted without login). Preferred next step for trees/rocks/buildings props."
+    }
+  },
+  "vehicles_buildings": {
+    "current": "tevy.dev CC0 game-quality PBR (not photogrammetry).",
+    "verdict": "keep_until_megascans",
+    "why": "No free CC0 photogrammetry military vehicle / modular building pack with CONTACT's pivot/node contract (wheels, doors, turrets). Swapping blindly would break driving and build mode. Fact-check: Mint.gg / random Sketchfab tanks are mixed licence and lack our markers."
+  }
+}
