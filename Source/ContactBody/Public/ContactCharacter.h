@@ -10,6 +10,8 @@
 #include "ContactPhysiologyModel.h"
 #include "ContactTorsoModel.h"
 #include "ContactActionPose.h"
+#include "ContactBalance.h"
+#include "ContactHold.h"
 #include "ContactRecordingSettings.h"
 #include "ContactInputRecording.h"
 #include "ContactCharacter.generated.h"
@@ -85,6 +87,9 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Contact")
 	TObjectPtr<UContactChestCameraComponent> ChestCamera;
 
+	/** How far the lens is held back right now from where it is mounted, because something solid is there (world, cm). */
+	FVector GetLensPull() const { return LensPull; }
+
 	/** Lens / sensor / exposure / codec / privacy chain applied to the chest camera. Only meaningful on the owning machine. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Contact")
 	TObjectPtr<class UContactRecordingComponent> Recording;
@@ -92,6 +97,9 @@ public:
 	/** Invisible sphere on the head bone that is drawn only into the custom stencil, so the recording pipeline can blur other people's faces. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Contact|Privacy")
 	TObjectPtr<UStaticMeshComponent> FaceMarker;
+
+	/** Puts the privacy FaceMarker on the visible face, following the head on a fallen body, and writes it into the stencil only while the camera sees the front or a side of the face. */
+	static void SyncFaceMarker(UStaticMeshComponent* Marker, class UContactSoldierBodyComponent* Body, AActor* Owner);
 
 	/** The soldier other people see: a real skinned character posed from the (invisible) mannequin, which stays the pose source. Null on a machine without the asset. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Contact|Body")
@@ -128,8 +136,10 @@ public:
 	// ---- Input API (called by the player controller) ----
 	void MoveInput(FVector2D RightForward);
 	void LookInput(float YawDelta, float PitchDelta);
-	/** Kicks the view (weapon recoil): up by PitchUpDeg and sideways by YawDeg, exactly, in degrees. Owning machine only. */
+	/** Kicks the view (weapon recoil): up by PitchUpDeg and sideways by YawDeg, in degrees. The kick rises over a few hundredths of a second and then settles back, leaving part of the climb during a burst. Owning machine only. */
 	void ApplyRecoil(float PitchUpDeg, float YawDeg);
+	/** Current recoil displacement of the view, in degrees (pitch up, yaw). */
+	FVector2D GetViewRecoil() const { return FVector2D(RecoilViewPitch, RecoilViewYaw); }
 	void SetSprintHeld(bool bHeld);
 	void ToggleWalkRun();
 	void ToggleStance(EContactStance Stance);
@@ -151,9 +161,35 @@ public:
 	FTransform HeldItemWorld;
 	FVector HeldRightGripLocal = FVector::ZeroVector;
 	FVector HeldLeftGripLocal = FVector::ZeroVector;
+	/** Wrist seats and finger axes measured from the held gun, in the gun's local frame. */
+	bool bHasHoldSeat = false;
+	float HoldLeanDeg = 0.f;   // how far the trunk leans into a long gun that has to be held far out
+	FVector HoldLeftWristLocal = FVector::ZeroVector;
+	FVector HoldRightWristLocal = FVector::ZeroVector;
+	FVector HoldLeftFingerLocal = FVector::ForwardVector;
+	FVector HoldLeftKnuckleLocal = FVector::ForwardVector;
+	FVector HoldRightFingerLocal = FVector::ForwardVector;
+	FVector HoldRightKnuckleLocal = FVector::ForwardVector;
+	/** Measured handguard and pistol-grip faces, in the gun's local frame (cm). */
+	float HoldGuardLeft = -2.4f;
+	float HoldGuardRight = 2.4f;
+	float HoldGuardBottom = 4.4f;
+	float HoldGuardTop = 9.2f;
+	float HoldGripLeft = -1.7f;
+	float HoldGripRight = 1.7f;
+	float HoldGripBack = -1.5f;
+	float HoldGripFront = 2.6f;
+	float HoldGripBottom = -9.f;
+	float HoldGripTop = -2.f;
+	FContactHold Hold;   // the weapon's real shape around each hand, once it has been measured
 	/** When set the left wrist goes here (world) instead of the foregrip: holding a magazine, keying the radio at the shoulder. */
 	bool bHasLeftHandOverride = false;
 	FVector LeftHandOverrideWorld = FVector::ZeroVector;
+	/** The left hand is holding a magazine or loading a shell, so it is turned to wrap that object. */
+	bool bLeftHandHoldsMagazine = false;
+	/** World-space finger direction and knuckle line for the left hand while it holds a magazine or loads a shell. */
+	FVector LeftOverrideFingerWorld = FVector::ForwardVector;
+	FVector LeftOverrideKnuckleWorld = FVector::UpVector;
 	/** How closed each finger is (thumb, index, middle, ring, pinky; left then right), 0..1. The soldier sets these each tick from what the hands hold. */
 	float HandCurl[2][5] = { { 0.22f, 0.18f, 0.24f, 0.30f, 0.36f }, { 0.22f, 0.18f, 0.24f, 0.30f, 0.36f } };
 
@@ -161,6 +197,14 @@ public:
 	FContactActionPose ActionPose;
 	/** The flinch of a hit that has just landed (the soldier sets it on every machine). */
 	FContactHitReaction HitReaction;
+	/** The struggle for balance after a survivable hit, which delays the fall (the soldier feeds it on every machine). */
+	FContactBalance Balance;
+	/** Fighting for balance: no sprinting or aiming, and slow on the feet, until he goes down. */
+	bool IsStaggering() const { return Balance.IsFighting(); }
+	/** How low he looks because he is lying limp or getting up from it (stance levels; the capsule and its networking are left alone). Set DownTarget while he lies. */
+	float DownTarget = 0.f;
+	float GetDownLevel() const { return DownLevel; }
+	bool IsGettingUp() const { return DownTarget <= 0.f && DownLevel > 0.05f; }
 	/** True while the body cannot act: out cold, dead, or thrown about (the soldier says so). Movement, fire, climbing and carrying are refused. */
 	virtual bool IsIncapacitated() const { return false; }
 	/** True while a vault or climb is in progress (on any machine). */
@@ -217,6 +261,11 @@ protected:
 	FContactMantle ProxyMantle;
 
 private:
+	/** Up against a wall the lens would be in it, or so close that the picture is cut open: it is pressed back towards the body instead. */
+	void KeepLensOutOfWalls(float DeltaTime);
+	FVector LensPull = FVector::ZeroVector;
+	float LensPulled = 0.f;   // share of the way from the lens to the middle of the body
+
 	void UpdateMantle(float DeltaTime);
 	uint8 MantleSerial = 0;
 	void BuildBodyMotion(float DeltaTime, const FContactGaitOutput& GaitOut);
@@ -226,9 +275,25 @@ private:
 	int32 LastStepIndex = 0;
 	bool bRecordingApplied = false;
 	bool bHeadHiddenForOwner = false;
-	/** Local FP: mannequin arms hidden so they do not fill the chest lens (head stays visible). */
+	/** Local FP: arms hidden so sleeves do not fill the chest lens (gloves via HandsView). */
 	bool bOwnerArmsHidden = false;
 	int8 SoldierBodyHeadState = -1; // what the real body was last told (-1 = nothing yet): it can bind after the first tick
+	/** Copy of the owner's body that is drawn only into the shadow maps, so the hidden head still casts its shadow. */
+	UPROPERTY(Transient)
+	TObjectPtr<class UPoseableMeshComponent> HeadShadowBody;
+	void UpdateOwnerHeadVisibility();
+	void UpdateViewRecoil(float DeltaTime);
+
+	// View recoil is a spring: each shot adds speed, the spring carries the view up and then back toward what the burst has left behind.
+	float RecoilViewPitch = 0.f;
+	float RecoilViewYaw = 0.f;
+	float RecoilPitchVelocity = 0.f;
+	float RecoilYawVelocity = 0.f;
+	float RecoilResidualPitch = 0.f;
+	float RecoilResidualYaw = 0.f;
+	float RecoilSinceShot = 10.f;
+	float RecoilDrift = 0.f;
+	int32 RecoilBurstShots = 0;
 	void UpdateDebugOverlay();
 	void RejectNonHumanController(AController* Controller);
 
@@ -238,6 +303,7 @@ private:
 	FContactTorsoModel Torso;
 
 	FVector PrevVelocity = FVector::ZeroVector;
+	float DownLevel = 0.f, DownLevelVelocity = 0.f;
 	FVector AccelLP = FVector::ZeroVector;
 	bool bPrevGrounded = true;
 	float TorsoSendAccumulator = 0.f;

@@ -37,17 +37,25 @@ public:
 
 	/** Seconds a dead player lies there before a new soldier is started for them (contact.respawn_seconds; 0 = no respawn). */
 	static float GetRespawnSeconds();
+	/** The wait in this world: the ordinary one, or a few seconds on the Training Range. */
+	static float GetRespawnSecondsFor(const UWorld* World);
 	/** One pass of the respawn check (a timer runs it twice a second; tests call it directly). */
 	void PollRespawns();
+	/** Authority: shorten the remaining map-vote countdown to 1.5s once a map exceeds 50% of human players. */
+	void AccelerateMapVoteForMajority();
 
 private:
 	void RejectBotRequest(const TCHAR* Source, const FString& Key);
 	void EnsurePlayerStarts();
 	void SpawnShowcase();
+	void StartMapVoteIfNeeded();
+	void ResolveMapVoteAndTravel();
 
 	int32 RejectedBotRequests = 0;
 	TMap<TWeakObjectPtr<AController>, double> DiedAt;
 	/** Players being started again after a death: they may start at a forward spawn (their squad leader, a point their side holds). */
 	TSet<TWeakObjectPtr<AController>> PendingForward;
 	FTimerHandle RespawnTimer;
+	FTimerHandle MapVoteTimer;
+	bool bMapVoteRequested = false;
 };

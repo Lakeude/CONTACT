@@ -12,11 +12,15 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/FileHelper.h"
 #include "Sound/SoundAttenuation.h"
+#include "CollisionQueryParams.h"
+#include "GameFramework/Pawn.h"
+#include "EngineUtils.h"
 #include "Misc/Paths.h"
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "UObject/Class.h"
+#include "ContactVegetation.h"
 
 namespace ContactAudio
 {
@@ -357,6 +361,114 @@ namespace ContactAudio
 			return Out;
 		}
 
+		/** Flesh impact of a round. PreferTag = Head/Neck/Torso/ArmL/ArmR/LegL/LegR. Sharp crack + wet thud. */
+		TArray<float> BodyHit(int32 Variant, const FString& Region)
+		{
+			const uint32 RegionSeed = GetTypeHash(Region.IsEmpty() ? FString(TEXT("Torso")) : Region);
+			FRng R(11000 + Variant * 97 + (RegionSeed & 0xffff));
+			const bool bHead = Region.Contains(TEXT("Head"));
+			const bool bNeck = Region.Contains(TEXT("Neck"));
+			const bool bLimb = Region.Contains(TEXT("Arm")) || Region.Contains(TEXT("Leg"));
+			const float BodyHz = bHead ? 480.f : (bNeck ? 220.f : (bLimb ? 260.f : 140.f));
+			const float CrackHz = bHead ? 4800.f : (bNeck ? 3600.f : (bLimb ? 3000.f : 2200.f));
+			const float Len = bHead ? 0.20f : (bNeck ? 0.26f : (bLimb ? 0.30f : 0.38f));
+			const int32 N = static_cast<int32>(Len * kRate);
+			TArray<float> Out; Out.SetNumZeroed(N);
+			FLP Meat(BodyHz); FLP Thud(70.f + 20.f * R.Unit()); FHP Crack(CrackHz); FHP Spray(5500.f + 80.f * (Variant % 5));
+			const float Wet = 0.55f + 0.40f * R.Unit();
+			for (int32 n = 0; n < N; ++n)
+			{
+				const float t = T(n);
+				const float Noise = R.Next();
+				// Sub hit (bullet stopping in tissue) + mid meat slap + bright entry crack + short blood spray.
+				float S = Thud.Process(Noise) * FMath::Exp(-t / 0.028f) * (1.8f + 0.6f * Wet);
+				S += Meat.Process(Noise) * FMath::Exp(-t / (0.045f + 0.025f * Wet)) * (1.5f + Wet);
+				S += Crack.Process(Noise) * FMath::Exp(-t / 0.006f) * (bHead ? 1.35f : 0.95f);
+				S += Spray.Process(Noise) * FMath::Exp(-t / 0.035f) * Wet * 0.55f;
+				if (t < 0.010f) { S += FMath::Sin(2.f * PI * (110.f + 40.f * R.Unit()) * t) * FMath::Exp(-t / 0.0045f) * 1.1f; }
+				S *= FMath::Min(1.f, t / 0.0012f);
+				Out[n] = S;
+			}
+			return Out;
+		}
+
+		/** Wet gargle / liquid throat — PreferTag Gargle (neck always; head by chance at the call site). */
+		TArray<float> BodyGargle(int32 Variant)
+		{
+			FRng R(17000 + Variant * 149);
+			const float Len = 0.7f + 0.55f * R.Unit();
+			const float BubbleHz = 11.f + 9.f * R.Unit();
+			const float BaseF0 = 70.f + 45.f * R.Unit();
+			const float Gain = 1.15f + 0.35f * R.Unit();
+			const int32 N = static_cast<int32>(Len * kRate);
+			TArray<float> Out; Out.SetNumZeroed(N);
+			FLP Throat(380.f + 100.f * R.Unit()); FLP Wet(160.f); FHP Splash(2400.f + 600.f * R.Unit()); FHP Foam(4800.f);
+			double Ph = 0.0;
+			float NextPop = 0.03f + 0.05f * R.Unit();
+			for (int32 n = 0; n < N; ++n)
+			{
+				const float t = T(n);
+				// Slow throat warble + faster bubble modulation (gargling water).
+				const float Gargle = 0.55f + 0.45f * FMath::Sin(2.f * PI * BubbleHz * t + 0.7f * FMath::Sin(2.f * PI * 3.2f * t));
+				const float F0 = BaseF0 * (0.85f + 0.35f * Gargle);
+				Ph += 2.0 * PI * F0 / kRate;
+				const float Pulse = FMath::Max(0.f, static_cast<float>(FMath::Sin(Ph)));
+				float S = Throat.Process(Pulse * Pulse * Pulse) * Gargle;
+				S += Wet.Process(R.Next()) * (0.45f + 0.4f * Gargle);
+				S += Splash.Process(R.Next()) * 0.28f * Gargle;
+				S += Foam.Process(R.Next()) * 0.12f * Gargle;
+				if (t >= NextPop && t < NextPop + 0.035f)
+				{
+					const float U = (t - NextPop) / 0.035f;
+					S += R.Next() * FMath::Sin(PI * U) * 1.1f; // bubble burst
+					if (U > 0.92f) { NextPop = t + 0.04f + 0.09f * R.Unit(); }
+				}
+				const float Env = FMath::Min(1.f, t / 0.04f) * FMath::Exp(-FMath::Max(0.f, t - Len * 0.6f) / 0.2f);
+				Out[n] = S * Env * Gain;
+			}
+			return Out;
+		}
+
+		/** Hurt vocalisation. PreferTag Gargle → wet gargle; else pain cry. */
+		TArray<float> BodyHurt(int32 Variant, const FString& Region)
+		{
+			const uint32 RegionSeed = GetTypeHash(Region.IsEmpty() ? FString(TEXT("Torso")) : Region);
+			FRng R(13000 + Variant * 131 + (RegionSeed & 0xffff));
+			if (Region.Contains(TEXT("Gargle")) || Region.Contains(TEXT("Neck")))
+			{
+				return BodyGargle(Variant);
+			}
+			const bool bHead = Region.Contains(TEXT("Head"));
+			const bool bLimb = Region.Contains(TEXT("Arm")) || Region.Contains(TEXT("Leg"));
+			// Harsh, strained pain: higher pitch, longer cry, rough harmonics, breath noise — much more agonised than a short grunt.
+			const float Fund = bHead ? (420.f + 120.f * R.Unit()) : (bLimb ? (280.f + 110.f * R.Unit()) : (210.f + 95.f * R.Unit()));
+			const float Len = 0.55f + 0.55f * R.Unit() + (bHead ? 0.25f : 0.12f);
+			const float Gain = 1.55f + 0.55f * R.Unit();
+			const int32 N = static_cast<int32>(Len * kRate);
+			TArray<float> Out; Out.SetNumZeroed(N);
+			FLP Form(Fund * 1.55f); FLP Chest(110.f); FHP Air(2800.f + 400.f * R.Unit()); FHP Edge(5200.f);
+			double Ph = 0.0;
+			const float Vibr = 7.f + 10.f * R.Unit();
+			const float Rough = 28.f + 40.f * R.Unit();
+			for (int32 n = 0; n < N; ++n)
+			{
+				const float t = T(n);
+				const float U = FMath::Clamp(t / Len, 0.f, 1.f);
+				const float Env = FMath::Sin(PI * FMath::Pow(U, 0.65f)) * FMath::Exp(-t / (0.28f + 0.22f * R.Unit()));
+				const float Strain = 1.f + 0.18f * FMath::Sin(2.f * PI * Vibr * t) + 0.22f * FMath::Exp(-t / 0.08f);
+				const float F0 = Fund * Strain;
+				Ph += 2.0 * PI * F0 / kRate;
+				float S = static_cast<float>(FMath::Sin(Ph)) * 0.5f;
+				S += static_cast<float>(FMath::Sin(Ph * 2.0)) * 0.32f + static_cast<float>(FMath::Sin(Ph * 3.0)) * 0.18f;
+				S += static_cast<float>(FMath::Sin(Ph * 4.5)) * 0.08f;
+				S *= 1.f + 0.35f * FMath::Sin(2.f * PI * Rough * t); // roughness / vocal fry
+				S = Form.Process(S) + Chest.Process(R.Next()) * 0.25f * Env;
+				S += Air.Process(R.Next()) * 0.22f * Env + Edge.Process(R.Next()) * 0.1f * Env;
+				Out[n] = S * Env * Gain;
+			}
+			return Out;
+		}
+
 		void FFT(TArray<TPair<float, float>>& A)
 		{
 			const int32 N = A.Num();
@@ -389,11 +501,35 @@ namespace ContactAudio
 
 	const TCHAR* Name(ESound S)
 	{
-		static const TCHAR* N[] = { TEXT("RifleShot"), TEXT("PistolShot"), TEXT("BulletCrack"), TEXT("Footstep"), TEXT("BulletImpact"), TEXT("Explosion"), TEXT("DebrisCrash"), TEXT("RadioSquelch"), TEXT("UIClick"), TEXT("Reload"), TEXT("Breath"), TEXT("Thunder"), TEXT("ShotgunShot"), TEXT("Ringing") };
+		static const TCHAR* N[] = { TEXT("RifleShot"), TEXT("PistolShot"), TEXT("BulletCrack"), TEXT("Footstep"), TEXT("BulletImpact"), TEXT("Explosion"), TEXT("DebrisCrash"), TEXT("RadioSquelch"), TEXT("UIClick"), TEXT("Reload"), TEXT("Breath"), TEXT("Thunder"), TEXT("ShotgunShot"), TEXT("Ringing"), TEXT("BodyHit"), TEXT("BodyHurt") };
 		return N[static_cast<int32>(S)];
 	}
 
-	FPcm Synthesize(ESound Sound, EContactSurface Surface, int32 Variant)
+	float ShotLoudness(ESound Sound)
+	{
+		switch (Sound)
+		{
+		case ESound::RifleShot: case ESound::PistolShot: case ESound::ShotgunShot: return 5.60f;
+		case ESound::BulletCrack: case ESound::Explosion: return 1.62f;
+		default: return 1.f;
+		}
+	}
+
+	float DistanceGain(ESound Sound, float DistanceCm)
+	{
+		const bool bShot = Sound == ESound::RifleShot || Sound == ESound::PistolShot || Sound == ESound::ShotgunShot || Sound == ESound::BulletCrack || Sound == ESound::Explosion;
+		const float NearCm = bShot ? 1200.f : 400.f;          // full level inside 12 m for a gunshot, 4 m otherwise
+		const float FarCm = bShot ? 58000.f : 22000.f;        // gunshots fade out by 580 m; smaller sounds by 220 m
+		if (DistanceCm <= NearCm) { return 1.f; }
+		if (DistanceCm >= FarCm) { return 0.f; }
+		const float T = (DistanceCm - NearCm) / (FarCm - NearCm);
+		// Inverse-distance falloff: a street away is clearly quieter, a couple of hundred metres is a faint report, past ~580 m it is gone.
+		const float Inv = FMath::Pow(NearCm / FMath::Max(DistanceCm, 1.f), 1.05f);
+		const float Tail = FMath::Square(1.f - T);
+		return FMath::Clamp(FMath::Lerp(Inv, Tail, 0.22f), 0.f, 1.f);
+	}
+
+	static FPcm SynthesizeTagged(ESound Sound, EContactSurface Surface, int32 Variant, const FString& PreferTag)
 	{
 		switch (Sound)
 		{
@@ -410,8 +546,15 @@ namespace ContactAudio
 		case ESound::Thunder: return ToPcm(Thunder(Variant), 0.9f);
 		case ESound::ShotgunShot: return ToPcm(Shotgun(Variant), 0.95f);
 		case ESound::Ringing: return ToPcm(Ringing(), 0.35f);
+		case ESound::BodyHit: return ToPcm(BodyHit(Variant, PreferTag), 1.05f);
+		case ESound::BodyHurt: return ToPcm(BodyHurt(Variant, PreferTag), 1.15f);
 		default: return ToPcm(Breath(Variant), 0.4f);
 		}
+	}
+
+	FPcm Synthesize(ESound Sound, EContactSurface Surface, int32 Variant)
+	{
+		return SynthesizeTagged(Sound, Surface, Variant, FString());
 	}
 
 	float RmsDb(const FPcm& P)
@@ -658,6 +801,40 @@ namespace ContactAudio
 
 	void FEngineSynth::Generate(int16* Out, int32 Count, int32 Rate)
 	{
+		if (bHelicopter)
+		{
+			// Turbine whine + main-rotor blade slap + light tail-rotor buzz. Rpm is mapped from rotor speed (idle..redline).
+			const float RotorNorm = FMath::Clamp((Rpm - 700.f) / 4500.f, 0.f, 1.f);
+			const float BladeHz = FMath::Lerp(12.f, 28.f, RotorNorm);     // ~4 blades * rev/s
+			const float TurbineHz = FMath::Lerp(280.f, 920.f, RotorNorm);
+			const float TailHz = FMath::Lerp(55.f, 140.f, RotorNorm);
+			const float Cut = FMath::Lerp(900.f, 3800.f, RotorNorm + Throttle * 0.2f);
+			const float A = 1.f - FMath::Exp(-2.f * PI * Cut / Rate);
+			const float Amp = 0.35f + 0.55f * RotorNorm + 0.2f * Throttle;
+			for (int32 i = 0; i < Count; ++i)
+			{
+				RotorPhase += BladeHz / Rate;
+				TailPhase += TailHz / Rate;
+				Phase += TurbineHz / Rate;
+				if (RotorPhase > 1e6) { RotorPhase -= 1e6; }
+				if (TailPhase > 1e6) { TailPhase -= 1e6; }
+				if (Phase > 1e6) { Phase -= 1e6; }
+				Rng = Rng * 1664525u + 1013904223u;
+				const float Noise = static_cast<float>(Rng >> 8) / 8388608.f - 1.f;
+				const float Slap = FMath::Pow(FMath::Abs(FMath::Sin(2.f * PI * static_cast<float>(FMath::Frac(RotorPhase)))), 8.f);
+				const float Whoosh = FMath::Sin(2.f * PI * static_cast<float>(FMath::Frac(RotorPhase))) * 0.15f;
+				const float Turbine = FMath::Sin(2.f * PI * static_cast<float>(FMath::Frac(Phase))) * 0.35f
+					+ 0.18f * FMath::Sin(2.f * PI * static_cast<float>(FMath::Frac(Phase * 2.0)))
+					+ 0.08f * FMath::Sin(2.f * PI * static_cast<float>(FMath::Frac(Phase * 3.0)));
+				const float Tail = FMath::Sin(2.f * PI * static_cast<float>(FMath::Frac(TailPhase))) * 0.12f;
+				float S = Slap * 0.85f + Whoosh + Turbine + Tail + Noise * (0.08f + 0.18f * RotorNorm);
+				LP1 += A * (S - LP1);
+				RotorLP += (1.f - FMath::Exp(-2.f * PI * 180.f / Rate)) * (Slap - RotorLP);
+				float Mixed = (LP1 * 0.75f + RotorLP * 0.55f) * Amp;
+				Out[i] = static_cast<int16>(FMath::Clamp(Mixed, -1.f, 1.f) * 28000.f);
+			}
+			return;
+		}
 		// Recorded body: the two loops either side of the current RPM, each pitched to the RPM and cross-faded.
 		const int32 NLoops = Loops.Num();
 		const bool bRecorded = NLoops >= 2 && Loops[0].IsValid();
@@ -754,6 +931,50 @@ namespace ContactAudio
 			Out[i] = static_cast<int16>(FMath::Clamp(S, -1.f, 1.f) * 20000.f);
 		}
 	}
+
+	void ApplyHouseRoom(FPcm& Pcm, bool bFullRoom)
+	{
+		if (Pcm.Samples.Num() < 2) { return; }
+		const int32 Rate = FMath::Max(Pcm.SampleRate, 1);
+		const int32 DryCount = Pcm.Samples.Num();
+		// A furnished room answers for a few tenths of a second. The old delay train ran past a second and
+		// stacked full-scale copies, which clipped and turned a house into a slapback hall.
+		const float TailSec = bFullRoom ? 0.48f : 0.28f;
+		const int32 Total = DryCount + static_cast<int32>(Rate * TailSec);
+		TArray<float> Dry, Wet;
+		Dry.SetNumZeroed(Total);
+		Wet.SetNumZeroed(Total);
+		for (int32 i = 0; i < DryCount; ++i) { Dry[i] = static_cast<float>(Pcm.Samples[i]) / 32768.f; }
+
+		const float EarlyMs[] = { 6.f, 11.f, 17.f, 24.f, 33.f };
+		const float EarlyGain[] = { 0.22f, -0.16f, 0.13f, -0.10f, 0.08f };
+		for (int32 Tap = 0; Tap < 5; ++Tap)
+		{
+			const int32 Offset = static_cast<int32>(EarlyMs[Tap] * 0.001f * Rate);
+			const float Gain = EarlyGain[Tap] * (bFullRoom ? 1.f : 0.55f);
+			for (int32 i = 0; i < DryCount && i + Offset < Total; ++i) { Wet[i + Offset] += Dry[i] * Gain; }
+		}
+
+		// Comb lengths are authored at kRate. Scale the room so a 44.1 or 48 kHz clip keeps the same delay times.
+		const float SizeScale = static_cast<float>(Rate) / static_cast<float>(kRate);
+		FReverb Rev(bFullRoom ? 0.52f : 0.40f, (bFullRoom ? 0.78f : 0.62f) * SizeScale);
+		FLP Dark(bFullRoom ? 4200.f : 3200.f, Rate);
+		const float WetGain = bFullRoom ? 0.34f : 0.18f;
+		for (int32 i = 0; i < Total; ++i)
+		{
+			Wet[i] += Dark.Process(Rev.Process(Dry[i])) * WetGain;
+		}
+
+		Pcm.Samples.SetNumUninitialized(Total);
+		const int32 Fade = FMath::Min(Total, Rate / 25);
+		for (int32 i = 0; i < Total; ++i)
+		{
+			float S = Dry[i] * 0.94f + Wet[i];
+			S = FMath::Tanh(S * 1.05f) / 1.05f;
+			if (i >= Total - Fade) { S *= static_cast<float>(Total - 1 - i) / Fade; }
+			Pcm.Samples[i] = static_cast<int16>(FMath::Clamp(S, -1.f, 1.f) * 32767.f);
+		}
+	}
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -789,11 +1010,11 @@ void UContactAudioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 	Attenuation = NewObject<USoundAttenuation>(this);
 	FSoundAttenuationSettings& A = Attenuation->Attenuation;
-	A.bAttenuate = true;
+	A.bAttenuate = false;   // PlayNow applies ContactAudio::DistanceGain so every one-shot falls off with listener distance
 	A.bSpatialize = true;
 	A.AttenuationShape = EAttenuationShape::Sphere;
 	A.AttenuationShapeExtents = FVector(2500.f, 0.f, 0.f);
-	A.FalloffDistance = 90000.f;
+	A.FalloffDistance = 75000.f;
 	A.DistanceAlgorithm = EAttenuationDistanceModel::NaturalSound;
 	A.bAttenuateWithLPF = true;
 	A.LPFRadiusMin = 4000.f;
@@ -807,24 +1028,26 @@ bool UContactAudioSubsystem::HasAudioDevice() const
 	return GEngine && GEngine->GetMainAudioDevice().IsValid();
 }
 
-const ContactAudio::FPcm& UContactAudioSubsystem::Cached(ContactAudio::ESound Sound, EContactSurface Surface, int32 Variant)
+const ContactAudio::FPcm& UContactAudioSubsystem::Cached(ContactAudio::ESound Sound, EContactSurface Surface, int32 Variant, const FString& PreferTag)
 {
-	const uint64 Key = (static_cast<uint64>(Sound) << 32) | (static_cast<uint64>(Surface) << 8) | static_cast<uint64>(Variant & 3);
+	const int32 VariantMask = (Sound == ContactAudio::ESound::BodyHit || Sound == ContactAudio::ESound::BodyHurt) ? 31 : 3;
+	const uint64 TagHash = PreferTag.IsEmpty() ? 0ull : (static_cast<uint64>(GetTypeHash(PreferTag)) & 0xffffull);
+	const uint64 Key = (static_cast<uint64>(Sound) << 40) | (TagHash << 16) | (static_cast<uint64>(Surface) << 8) | static_cast<uint64>(Variant & VariantMask);
 	if (const ContactAudio::FPcm* F = Cache.Find(Key)) { return *F; }
-	return Cache.Add(Key, ContactAudio::Synthesize(Sound, Surface, Variant & 3));
+	return Cache.Add(Key, ContactAudio::SynthesizeTagged(Sound, Surface, Variant & VariantMask, PreferTag));
 }
 
-void UContactAudioSubsystem::PlayAt(ContactAudio::ESound Sound, const FVector& Location, float Volume, EContactSurface Surface, bool bSpeedOfSound, float PitchScale, const TCHAR* PreferTag)
+void UContactAudioSubsystem::PlayAt(ContactAudio::ESound Sound, const FVector& Location, float Volume, EContactSurface Surface, bool bSpeedOfSound, float PitchScale, const TCHAR* PreferTag, float ExtraDelaySec)
 {
 	UWorld* World = GetWorld();
 	if (!World || World->GetNetMode() == NM_DedicatedServer) { return; }
-	double Delay = 0.0;
+	double Delay = FMath::Max(0.0, static_cast<double>(ExtraDelaySec));
 	if (bSpeedOfSound)
 	{
 		if (APlayerController* PC = World->GetFirstPlayerController())
 		{
 			FVector L; FRotator R; PC->GetPlayerViewPoint(L, R);
-			Delay = FVector::Dist(L, Location) / 34300.0;
+			Delay += FVector::Dist(L, Location) / 34300.0;
 		}
 	}
 	FPending P{ Sound, Location, Volume, Surface, PitchScale, World->GetTimeSeconds() + Delay, PreferTag ? FString(PreferTag) : FString() };
@@ -850,22 +1073,107 @@ void UContactAudioSubsystem::PruneVoices()
 	}
 }
 
+bool UContactAudioSubsystem::IsIndoors(const FVector& Location) const
+{
+	const UWorld* World = GetWorld();
+	if (!World) { return false; }
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(ContactAudioIndoors), true);
+	for (TActorIterator<APawn> It(const_cast<UWorld*>(World)); It; ++It)
+	{
+		Q.AddIgnoredActor(*It);
+		TArray<AActor*> Attached;
+		It->GetAttachedActors(Attached);
+		for (AActor* Child : Attached) { Q.AddIgnoredActor(Child); }
+	}
+	TArray<FHitResult> Hits;
+	// A ceiling within 12 m overhead means a room, a hangar or a tunnel.
+	// Walk every hit: a wardrobe top or a lamp housing can sit under the plaster, and a single trace
+	// that stops on the first face would miss the room when that face is not a ceiling.
+	if (!World->LineTraceMultiByChannel(Hits, Location, Location + FVector(0, 0, 1200), ECC_Visibility, Q)) { return false; }
+	for (const FHitResult& Hit : Hits)
+	{
+		if (!Hit.bBlockingHit || Hit.ImpactPoint.Z <= Location.Z + 40.f) { continue; }
+		// Trees and walls are not rooms. A ceiling or roof underside is a mostly horizontal face.
+		if (Hit.GetActor() && Hit.GetActor()->IsA(AContactVegetationCell::StaticClass())) { continue; }
+		if (FMath::Abs(Hit.ImpactNormal.Z) >= 0.45f) { return true; }
+	}
+	return false;
+}
+
+float UContactAudioSubsystem::OcclusionBetween(const FVector& Listener, const FVector& Source) const
+{
+	const UWorld* World = GetWorld();
+	if (!World || FVector::DistSquared(Listener, Source) < FMath::Square(150.0)) { return 0.f; }
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(ContactAudioOcclusion), false);
+	for (TActorIterator<APawn> It(const_cast<UWorld*>(World)); It; ++It) { Q.AddIgnoredActor(*It); }
+	TArray<FHitResult> Hits;
+	World->LineTraceMultiByChannel(Hits, Listener, Source, ECC_Visibility, Q);
+	int32 Blocking = 0;
+	for (const FHitResult& H : Hits)
+	{
+		if (H.bBlockingHit) { ++Blocking; }
+	}
+	if (Blocking == 0) { return 0.f; }
+	return FMath::Clamp(0.55f + 0.2f * (Blocking - 1), 0.f, 0.9f);
+}
+
 void UContactAudioSubsystem::PlayNow(const FPending& P)
 {
 	++PlayedCount;
 	UWorld* World = GetWorld();
 	if (!World || !HasAudioDevice()) { return; }
 	float Distance = 0.f;
+	FVector Listener = P.Location;
+	bool bHaveListener = false;
 	if (APlayerController* PC = World->GetFirstPlayerController())
 	{
 		FVector L; FRotator R; PC->GetPlayerViewPoint(L, R);
+		Listener = L;
+		bHaveListener = true;
 		Distance = static_cast<float>(FVector::Dist(L, P.Location));
 	}
 	float Gain = 1.f;
 	ContactAudio::FPcmPtr Recorded = ContactAudio::FBank::Get().Pick(P.Sound, P.Surface, Distance, &Gain, P.PreferTag.IsEmpty() ? nullptr : *P.PreferTag);
-	const ContactAudio::FPcm& Pcm = Recorded.IsValid() ? *Recorded : Cached(P.Sound, P.Surface, VariantCounter);
+	const ContactAudio::FPcm& Source = Recorded.IsValid() ? *Recorded : Cached(P.Sound, P.Surface, VariantCounter, P.PreferTag);
 	++VariantCounter;
-	if (Pcm.Samples.Num() < 2) { return; }
+	if (Source.Samples.Num() < 2) { return; }
+
+	// Occlusion and the room the listener is in. Walls between the listener and the source muffle it; a roof overhead
+	// adds the close reflections and longer tail of a room, while open ground keeps the short outdoor tail.
+	const bool bAcoustic = P.Sound != ContactAudio::ESound::UIClick && P.Sound != ContactAudio::ESound::Breath && P.Sound != ContactAudio::ESound::RadioSquelch;
+	const float Occlusion = (bAcoustic && bHaveListener) ? OcclusionBetween(Listener, P.Location) : 0.f;
+	const bool bListenerIndoors = bAcoustic && bHaveListener && IsIndoors(Listener);
+	const bool bSourceIndoors = bAcoustic && bHaveListener && IsIndoors(P.Location + FVector(0, 0, 50));
+	if (Occlusion > 0.f) { ++OccludedPlays; }
+	if (bListenerIndoors) { ++IndoorPlays; }
+
+	ContactAudio::FPcm Processed;
+	const ContactAudio::FPcm* Use = &Source;
+	if (Occlusion > 0.f || bListenerIndoors || bSourceIndoors)
+	{
+		Processed.SampleRate = Source.SampleRate;
+		Processed.Samples = Source.Samples;
+		const int32 Rate = FMath::Max(Source.SampleRate, 1);
+		if (Occlusion > 0.f)
+		{
+			// Walls take the high frequencies first.
+			const float Cutoff = FMath::Lerp(20000.f, 500.f, Occlusion);
+			const float A = 1.f - FMath::Exp(-2.f * PI * Cutoff / Rate);
+			float Z1 = 0.f, Z2 = 0.f;
+			for (int16& S : Processed.Samples)
+			{
+				Z1 += A * (static_cast<float>(S) - Z1);
+				Z2 += A * (Z1 - Z2);
+				S = static_cast<int16>(FMath::Clamp(Z2, -32767.f, 32767.f));
+			}
+		}
+		if (bListenerIndoors || bSourceIndoors)
+		{
+			ContactAudio::ApplyHouseRoom(Processed, bListenerIndoors);
+		}
+		Use = &Processed;
+	}
+	const ContactAudio::FPcm& Pcm = *Use;
 	if (Recorded.IsValid()) { ++RecordedPlayCount; }
 	PruneVoices();
 	USoundWaveProcedural* W = NewObject<USoundWaveProcedural>(GetTransientPackage());
@@ -875,10 +1183,19 @@ void UContactAudioSubsystem::PlayNow(const FPending& P)
 	W->SoundGroup = SOUNDGROUP_Default;
 	W->bLooping = false;
 	W->QueueAudio(reinterpret_cast<const uint8*>(Pcm.Samples.GetData()), Pcm.Samples.Num() * sizeof(int16));
-	const float Vol = P.Volume * Gain * MasterVolume * ContactFeedback::HearingGain(ContactFeedback::GetDeafness());
+	const bool bGargle = P.Sound == ContactAudio::ESound::BodyHurt && P.PreferTag == TEXT("Gargle");
+	const float Hearing = bGargle ? FMath::Max(0.85f, ContactFeedback::HearingGain(ContactFeedback::GetDeafness())) : ContactFeedback::HearingGain(ContactFeedback::GetDeafness());
+	const float DistGain = ContactAudio::DistanceGain(P.Sound, Distance);
+	if (DistGain <= 0.001f) { return; }
+	const float Vol = P.Volume * Gain * ContactAudio::ShotLoudness(P.Sound) * DistGain * (bGargle ? 1.45f : 1.f) * MasterVolume * Hearing * FMath::Lerp(1.f, 0.35f, Occlusion);
 	const float Pitch = P.PitchScale * (0.96f + 0.08f * ((VariantCounter * 37) % 100) / 100.f);
 	if (UAudioComponent* Comp = UGameplayStatics::SpawnSoundAtLocation(World, W, P.Location, FRotator::ZeroRotator, Vol, Pitch, 0.f, Attenuation, nullptr, true))
 	{
+		if (Occlusion > 0.f)
+		{
+			Comp->SetLowPassFilterEnabled(true);
+			Comp->SetLowPassFilterFrequency(FMath::Lerp(20000.f, 700.f, Occlusion));
+		}
 		ActiveOneShots.Add(Comp);
 	}
 }
@@ -921,15 +1238,19 @@ void UContactAudioSubsystem::EnsureAmbience()
 	AmbienceComponent = UGameplayStatics::SpawnSound2D(World, W, 0.5f * MasterVolume);
 }
 
-UAudioComponent* UContactAudioSubsystem::StartEngine(AActor* Owner, int32 Cylinders)
+UAudioComponent* UContactAudioSubsystem::StartEngine(AActor* Owner, int32 Cylinders, bool bHelicopter)
 {
 	UWorld* World = GetWorld();
 	if (!Owner || !World || World->GetNetMode() == NM_DedicatedServer || !HasAudioDevice()) { return nullptr; }
 	TSharedPtr<ContactAudio::FEngineSynth> Synth = MakeShared<ContactAudio::FEngineSynth>();
 	Synth->Cylinders = Cylinders;
-	for (int32 K = 0; K < 6; ++K)
+	Synth->bHelicopter = bHelicopter;
+	if (!bHelicopter)
 	{
-		if (ContactAudio::FPcmPtr L = ContactAudio::FBank::Get().Group(TEXT("EngineLoop"), FString::Printf(TEXT("loop_%d"), K))) { Synth->Loops.Add(L); }
+		for (int32 K = 0; K < 6; ++K)
+		{
+			if (ContactAudio::FPcmPtr L = ContactAudio::FBank::Get().Group(TEXT("EngineLoop"), FString::Printf(TEXT("loop_%d"), K))) { Synth->Loops.Add(L); }
+		}
 	}
 	UContactSynthWave* W = UContactSynthWave::Create(24000, [Synth](int16* Out, int32 N) { Synth->Generate(Out, N, 24000); });
 	UAudioComponent* C = UGameplayStatics::SpawnSoundAttached(W, Owner->GetRootComponent(), NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, false, MasterVolume, 1.f, 0.f, Attenuation, nullptr, true);

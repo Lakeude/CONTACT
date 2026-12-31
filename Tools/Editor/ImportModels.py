@@ -27,7 +27,12 @@ for name in names:
         unreal.log_warning("CONTACT-IMPORT missing %s" % src)
         continue
     dest = "/Game/Imported/" + pascal(name)
-    if not os.environ.get("CONTACT_REIMPORT") and unreal.EditorAssetLibrary.does_directory_exist(dest) and unreal.EditorAssetLibrary.list_assets(dest):
+    if os.environ.get("CONTACT_REIMPORT"):
+        # Wipe first so same-named meshes (body, wheels) cannot keep a stale older import.
+        if unreal.EditorAssetLibrary.does_directory_exist(dest):
+            unreal.EditorAssetLibrary.delete_directory(dest)
+            unreal.log("CONTACT-IMPORT wiped %s for reimport" % dest)
+    elif unreal.EditorAssetLibrary.does_directory_exist(dest) and unreal.EditorAssetLibrary.list_assets(dest):
         unreal.log("CONTACT-IMPORT %s already imported" % name)
         continue
     task = unreal.AssetImportTask()

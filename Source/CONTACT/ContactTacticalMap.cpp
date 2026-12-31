@@ -90,43 +90,85 @@ namespace ContactUI
 		TWeakObjectPtr<APlayerController> W(PC);
 		GMapPC = PC;
 
+		const FName CurId = ActiveLayout(PC->GetWorld());
+		const ContactMaps::FMapInfo* CurInfo = ContactMaps::FindMap(CurId);
+		const FString MapTitle = CurInfo ? FString(CurInfo->Title).ToUpper() : TEXT("OPERATIONS AREA");
+		const FString MapBlurb = CurInfo ? FString(CurInfo->Blurb) : FString();
+
+		auto LegendPip = [](const FLinearColor& Col, const FString& Name) -> TSharedRef<SWidget>
+		{
+			return SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 5, 0)
+				[ SNew(SBox).WidthOverride(9.f).HeightOverride(9.f)[ SNew(SBorder).BorderImage(ContactUIKit::White()).BorderBackgroundColor(Col) ] ]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 14, 0)
+				[ ContactUIKit::Label(Name, 11, ContactUIKit::Dim, true) ];
+		};
+
 		GMapWidget = SNew(SBorder)
-			.BorderImage(new FSlateColorBrush(FLinearColor(0.f, 0.f, 0.f, 0.55f)))
-			.Padding(FMargin(40.f, 36.f))
+			.BorderImage(ContactUIKit::White())
+			.BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.68f))
+			.Padding(FMargin(44.f, 34.f))
 			[
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)
-				[
-					SNew(STextBlock)
-					.Text(FText::FromString(TEXT("TACTICAL MAP")))
-					.Font(ContactUIKit::Font(20, true))
-					.ColorAndOpacity(FSlateColor(ContactUIKit::Amber))
-				]
-				+ SVerticalBox::Slot().FillHeight(1.f)
-				[
-					SNew(STacticalMap)
-					.MapId_Lambda([W]() { return ActiveLayout(W.IsValid() ? W->GetWorld() : nullptr); })
-					.Marks_Lambda([W]() { return MarksFor(W.Get()); })
-					.Teammates_Lambda([W]()
-					{
-						TArray<FVector2D> Team; FVector2D Self;
-						TeammatesAndSelf(W.Get(), Team, Self);
-						return Team;
-					})
-					.SelfAt_Lambda([W]()
-					{
-						TArray<FVector2D> Team; FVector2D Self;
-						TeammatesAndSelf(W.Get(), Team, Self);
-						return Self;
-					})
-					.OnMark([W](FVector2D WorldXY)
-					{
-						if (AContactPlayerController* CPC = Cast<AContactPlayerController>(W.Get()))
+				ContactUIKit::FramePlate(
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Bottom)
+						[
+							SNew(SVerticalBox)
+							+ SVerticalBox::Slot().AutoHeight()
+							[
+								SNew(SHorizontalBox)
+								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[ ContactUIKit::Label(TEXT("TACTICAL MAP  //  "), 13, ContactUIKit::Amber, true) ]
+								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[ ContactUIKit::Label(MapTitle, 22, ContactUIKit::Ink, true) ]
+							]
+							+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 0)
+							[ ContactUIKit::Label(MapBlurb, 11, ContactUIKit::Dim) ]
+						]
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)
+						[
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot().AutoWidth()[ LegendPip(ContactUIKit::Green, TEXT("YOU")) ]
+							+ SHorizontalBox::Slot().AutoWidth()[ LegendPip(ContactUIKit::Blue, TEXT("ALLY / WEST")) ]
+							+ SHorizontalBox::Slot().AutoWidth()[ LegendPip(ContactUIKit::Red, TEXT("EAST")) ]
+							+ SHorizontalBox::Slot().AutoWidth()[ LegendPip(ContactUIKit::Amber, TEXT("OBJ / MARK")) ]
+						]
+					]
+					+ SVerticalBox::Slot().FillHeight(1.f)
+					[
+						SNew(STacticalMap)
+						.MapId_Lambda([W]() { return ActiveLayout(W.IsValid() ? W->GetWorld() : nullptr); })
+						.Marks_Lambda([W]() { return MarksFor(W.Get()); })
+						.Teammates_Lambda([W]()
 						{
-							CPC->ServerAddMapMark(FVector(WorldXY.X, WorldXY.Y, 0.f));
-						}
-					})
-				]
+							TArray<FVector2D> Team; FVector2D Self;
+							TeammatesAndSelf(W.Get(), Team, Self);
+							return Team;
+						})
+						.SelfAt_Lambda([W]()
+						{
+							TArray<FVector2D> Team; FVector2D Self;
+							TeammatesAndSelf(W.Get(), Team, Self);
+							return Self;
+						})
+						.OnMark([W](FVector2D WorldXY)
+						{
+							if (AContactPlayerController* CPC = Cast<AContactPlayerController>(W.Get()))
+							{
+								CPC->ServerAddMapMark(FVector(WorldXY.X, WorldXY.Y, 0.f));
+							}
+						})
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.f)
+						[ ContactUIKit::Label(TEXT("LEFT-CLICK to place team mark  ·  1 km grid  ·  10 m / 50 m contours"), 11, ContactUIKit::Dim) ]
+						+ SHorizontalBox::Slot().AutoWidth()
+						[ ContactUIKit::Label(TEXT("M / ESC TO CLOSE"), 11, ContactUIKit::Amber, true) ]
+					],
+					FMargin(18.f, 14.f))
 			];
 
 		GEngine->GameViewport->AddViewportWidgetContent(GMapWidget.ToSharedRef(), 95);

@@ -58,7 +58,9 @@ bool FContactHitFlinchTest::RunTest(const FString& Parameters)
 	UContactMedicalComponent* Med = S->FindComponentByClass<UContactMedicalComponent>();
 	if (!TestNotNull(TEXT("medical"), Med) || !TestTrue(TEXT("bound"), S->SoldierBody && S->SoldierBody->IsBound())) { return false; }
 	TestFalse(TEXT("no flinch before the hit"), S->HitReaction.IsActive());
-	const FVector Chest0 = S->GetMesh()->GetBoneLocation(TEXT("spine_03"), EBoneSpaces::WorldSpace);
+	// Measured from where he stands: after the flinch he staggers, goes down and gets up again (ContactBalanceTests.cpp).
+	const FVector Chest0 = S->GetMesh()->GetBoneLocation(TEXT("spine_03"), EBoneSpaces::WorldSpace) - S->GetActorLocation();
+	const FVector Stood = S->GetActorLocation();
 	// A round in the arm from the right (+Y direction of travel = pushes him to his left): survivable, flinches.
 	Med->ApplyProjectileHit(S->GetActorLocation() + FVector(0, -20, 40), FVector(0, 1, 0), 700.f);
 	TestTrue(TEXT("still alive and awake"), !Med->IsDeadAnywhere() && !Med->IsUnconsciousAnywhere());
@@ -68,16 +70,18 @@ bool FContactHitFlinchTest::RunTest(const FString& Parameters)
 	{
 		T.Step(1.f / 60.f);
 		bSawActive |= S->HitReaction.IsActive();
-		MaxShift = FMath::Max(MaxShift, FVector::Dist(S->GetMesh()->GetBoneLocation(TEXT("spine_03"), EBoneSpaces::WorldSpace), Chest0));
+		MaxShift = FMath::Max(MaxShift, FVector::Dist(S->GetMesh()->GetBoneLocation(TEXT("spine_03"), EBoneSpaces::WorldSpace) - S->GetActorLocation(), Chest0));
 	}
 	AddInfo(FString::Printf(TEXT("flinch: strength %.1f deg, push (%.2f, %.2f), chest moved %.1f cm at most"), S->HitReaction.StrengthDeg, S->HitReaction.PushHip.X, S->HitReaction.PushHip.Y, MaxShift));
 	TestTrue(TEXT("the body registered a hit reaction"), bSawActive);
 	TestTrue(TEXT("pushed to his left (travel +Y, he faces +X)"), S->HitReaction.PushHip.Y > 0.7);
 	TestTrue(TEXT("the chest visibly moved (over 1 cm)"), MaxShift > 1.0);
 	TestTrue(TEXT("but he is not thrown: it is a flinch (under 25 cm)"), MaxShift < 25.0);
-	T.Tick(120);
-	TestFalse(TEXT("two seconds later the flinch is over"), S->HitReaction.IsActive());
-	TestTrue(TEXT("and he is back where he was"), FVector::Dist(S->GetMesh()->GetBoneLocation(TEXT("spine_03"), EBoneSpaces::WorldSpace), Chest0) < 3.0);
+	T.Tick(360);
+	TestFalse(TEXT("later the flinch is over"), S->HitReaction.IsActive());
+	TestTrue(TEXT("and, back on his feet, he stands as he did"), FVector::Dist(S->GetMesh()->GetBoneLocation(TEXT("spine_03"), EBoneSpaces::WorldSpace) - S->GetActorLocation(), Chest0) < 3.0);
+	AddInfo(FString::Printf(TEXT("he got up %.0f cm from where he was hit"), FVector::Dist2D(S->GetActorLocation(), Stood)));
+	TestTrue(TEXT("not far from where he was"), FVector::Dist2D(S->GetActorLocation(), Stood) < 200.0);   // a stagger of a step or two, and he falls his own length
 	return true;
 }
 

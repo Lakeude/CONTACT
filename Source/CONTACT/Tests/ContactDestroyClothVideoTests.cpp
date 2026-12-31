@@ -7,6 +7,7 @@
 #include "ContactWorldTestHarness.h"
 #include "ContactSoldier.h"
 #include "ContactDestruction.h"
+#include "ContactProcBuilding.h"
 #include "ContactCloth.h"
 #include "ContactBallistics.h"
 #include "ContactMedical.h"
@@ -21,6 +22,7 @@
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
 #include "HAL/FileManager.h"
+#include "EngineUtils.h"
 
 #define ContactDCVFlags (EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
 
@@ -100,6 +102,52 @@ bool FContactDestructionBlastTest::RunTest(const FString& Parameters)
 	for (int32 X = 4; X < 8; ++X) { Arch->ApplyImpact(Arch->CellCenterWorld(X, 0, 0), FVector(1, 0, 0), 1e6f); }
 	TestEqual(TEXT("an opening in the bottom row leaves the wall above held by its neighbours"), Arch->GetAliveCount(), 92);
 	TestEqual(TEXT("and nothing collapses"), Arch->GetCollapsedCount(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContactHouseInteriorBreachTest, "Contact.Destruction.AHouseBreachOpensTheInteriorWallAndPartitions", ContactDCVFlags)
+bool FContactHouseInteriorBreachTest::RunTest(const FString& Parameters)
+{
+	FContactTestWorld T;
+	T.AddFloor();
+	AContactProcBuilding* House = AContactProcBuilding::Spawn(T.World, FTransform(FVector::ZeroVector), 11, false);
+	if (!TestNotNull(TEXT("house spawned"), House)) { return false; }
+	T.Tick(8);
+
+	TArray<AContactDestructible*> Exterior;
+	TArray<AContactDestructible*> Partitions;
+	for (TActorIterator<AContactDestructible> It(T.World); It; ++It)
+	{
+		AContactDestructible* Panel = *It;
+		if (!Panel || (!House->OwnsWallPanel(Panel) && Panel->GetOwner() != House)) { continue; }
+		if (Panel->CellCm.Y >= 18.f) { Exterior.Add(Panel); }
+		else { Partitions.Add(Panel); }
+	}
+	TestTrue(TEXT("the house has destructible exterior walls"), Exterior.Num() > 0);
+	TestTrue(TEXT("the house has destructible interior partitions"), Partitions.Num() > 0);
+
+	const int32 LinerBefore = House->GetInteriorLinerTriangleCount();
+	AddInfo(FString::Printf(TEXT("interior plaster before the breach: %d triangles, %d exterior panels, %d partitions"), LinerBefore, Exterior.Num(), Partitions.Num()));
+	TestTrue(TEXT("intact exterior walls carry an interior plaster liner"), LinerBefore > 12);
+
+	AContactDestructible* Wall = Exterior[0];
+	const int32 AliveBefore = Wall->GetAliveCount();
+	const FVector Hit = Wall->CellCenterWorld(Wall->Grid.X / 2, 0, FMath::Max(1, Wall->Grid.Z / 2));
+	const FVector Outward = Wall->GetActorTransform().GetUnitAxis(EAxis::Y);
+	const int32 Lost = Wall->ApplyBlast(Hit + Outward * 90.f, 240.f, 1.1f * 4.184e6f);
+	T.Tick(4);
+	House->RefreshInteriorLiner();
+	const int32 LinerAfter = House->GetInteriorLinerTriangleCount();
+	AddInfo(FString::Printf(TEXT("breach: %d exterior cells gone (%d left of %d), liner %d -> %d triangles"), Lost, Wall->GetAliveCount(), AliveBefore, LinerBefore, LinerAfter));
+	TestTrue(TEXT("the blast opens the exterior wall"), Wall->GetAliveCount() < AliveBefore);
+	TestTrue(TEXT("the interior plaster opens with the breach"), LinerAfter < LinerBefore);
+
+	AContactDestructible* Part = Partitions[0];
+	const int32 PartAlive = Part->GetAliveCount();
+	const FVector PartHit = Part->CellCenterWorld(Part->Grid.X / 2, 0, FMath::Max(0, Part->Grid.Z / 2));
+	const int32 PartLost = Part->ApplyImpact(PartHit, Part->GetActorForwardVector(), 1e6f);
+	AddInfo(FString::Printf(TEXT("partition hit: %d cells gone, %d left of %d"), PartLost, Part->GetAliveCount(), PartAlive));
+	TestTrue(TEXT("an interior partition breaks when it is hit"), Part->GetAliveCount() < PartAlive);
 	return true;
 }
 

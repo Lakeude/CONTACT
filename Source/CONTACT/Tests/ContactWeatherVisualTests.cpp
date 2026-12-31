@@ -42,6 +42,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContactPrecipRulesTest, "Contact.Weather.Preci
 bool FContactPrecipRulesTest::RunTest(const FString& Parameters)
 {
 	using namespace ContactPrecip;
+	using EKind = ContactPrecip::EKind;   // ContactVehicles has an EKind too, and both are in scope here
 	const FContactEnvironment Clear = EnvFor(EContactWeatherState::Clear, 15.f, 0.f);
 	const FContactEnvironment Rain = EnvFor(EContactWeatherState::Rain, 12.f, 4.f);
 	const FContactEnvironment Storm = EnvFor(EContactWeatherState::Storm, 10.f, 18.f);

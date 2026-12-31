@@ -33,4 +33,15 @@ Every recording in `Content/Audio` comes from an OpenGameArt.org page published 
 | https://opengameart.org/content/wind1 | Ambience |
 
 ## Still synthesised (no CC0 recording used)
-`BulletCrack`, engine body/RPM shaping beyond the loop sample, `ShotgunShot`, and `Ringing` (post-blast tinnitus for suppression deafness). The casing-landing "tink" reuses a metal impact recording. Nobody has listened to any of these through speakers.
+`BulletCrack`, engine body/RPM shaping beyond the loop sample, `ShotgunShot`, and `Ringing` (post-blast tinnitus for suppression deafness). The casing-landing "tink" reuses a metal impact recording. `BodyHit` / `BodyHurt` use the bank below when present; synth is fallback only (Neck PreferTag synthesises a choke). Nobody has listened to any of these through speakers.
+
+## Body hit / hurt (added by `Tools/Assets/build_body_audio.py`)
+
+| Source | Used for |
+|---|---|
+| https://freesound.org/people/JustInvoke/sounds/138478/ (CC0 Bullet Blood 1–4) | BodyHit |
+| https://freesound.org/people/Breviceps/sounds/444723/ (CC0 Short cough / choke → gargle) | BodyHurt (Gargle) |
+| https://opengameart.org/content/40-wet-towel-clubpoundhitattack-sounds | BodyHit |
+| https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds | BodyHurt |
+| https://opengameart.org/content/grunts-male-death-and-pain | BodyHurt |
+| https://opengameart.org/content/impact | BodyHit |

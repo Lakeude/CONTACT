@@ -1,7 +1,7 @@
 // CONTACT - ContactSystems: what every drivable vehicle is (one table), and the geometry derived from its imported model.
 //
 // Every vehicle model in Docs/ASSETS.md that is a vehicle (not the towed howitzer) has an entry here: wheeled road vehicles, tracked
-// armour, helicopters and the propeller fighter. AContactVehicle reads the entry for its slug; positions of wheels and road wheels
+// armour, helicopters and the jet fighter. AContactVehicle reads the entry for its slug; positions of wheels and road wheels
 // come from the pivots recorded in Content/Models/<slug>.parts.json, so nothing is placed by hand on the model.
 //
 // Frames: "model frame" = the imported model's own frame in cm (X forward, Y right, Z up, origin on the ground under it).
@@ -69,6 +69,21 @@ namespace ContactVehicles
 		float TrackSpeedMS = 18.f;
 		float TrackTractionN = 0.f;       // total pulling force of both tracks (0 = 1.0 x weight)
 		float TurretTurnDegS = 40.f;
+
+		// ---- what a hit does (ground vehicles) ----
+		float ArmourJ = 0.f;              // a projectile with less energy than this does nothing to the hull, engine or turret
+		float HullJ = 250000.f;           // energy past the armour that wrecks the hull (an engine takes a fifth of it, tyres far less)
+		float BlastLossPerMJ = 0.30f;     // hull lost to a charge of 1 MJ going off against it
+		bool bEngineFront = true;
+
+		// ---- the gun in the turret, fired by the driver (GunReloadS 0: none) ----
+		const TCHAR* GunName = TEXT("");
+		float GunReloadS = 0.f;
+		int32 GunRounds = 0;
+		float GunVelocityMS = 1000.f;
+		float GunRoundJ = 0.f;            // what the round itself carries into what it hits
+		float GunBlastJ = 0.f;
+		float GunLengthCm = 300.f;        // trunnion to muzzle
 
 		// ---- helicopter ----
 		float ClimbMS = 5.f;              // vertical speed at full collective

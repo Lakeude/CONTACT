@@ -21,6 +21,9 @@ namespace
 		FContactLoadout L;
 		if (bPlates) { L.Add(FContactItem::PlateCarrier()); }
 		L.Add(FContactItem::Helmet()).Add(FContactItem::Radio()).Add(FContactItem::Boots()).Add(FContactItem::WaterLitre()).Add(FContactItem::WaterLitre());
+		L.Add(Stack(TEXT("Frag grenade"), 0.4f, 2, EContactSlot::Belt));
+		L.Add(One(TEXT("Smoke grenade"), 0.5f, EContactSlot::Belt));
+		L.Add(One(TEXT("Flashbang"), 0.35f, EContactSlot::Pocket));
 		return L;
 	}
 
@@ -85,7 +88,13 @@ namespace
 			S.Loadout.Add(FContactItem::Rifle556()).Add(FContactItem::MedicalKit()).Add(Stack(TEXT("Magazine 5.56 x30"), 0.47f, 7, EContactSlot::Belt)).Add(Stack(TEXT("Pistol magazine"), 0.17f, 3, EContactSlot::Pocket)).Add(One(TEXT("Pistol"), 0.85f, EContactSlot::Pocket));
 		}
 		{
-			FContactRoleSpec& S = Add(EContactRole::Armory, TEXT("armory"), TEXT("Armory"), TEXT("Every rifle and pistol in the catalogue (plus shotgun and RPG). Cycle weapons to try each model. For testing and browsing the arsenal."), EContactSquadRole::Rifleman);
+			FContactRoleSpec& S = Add(EContactRole::Grenadier, TEXT("grenadier"), TEXT("Grenadier"), TEXT("Carbine and a single-shot 40 mm grenade launcher with ten grenades. Set its sights for the range: the round is slow and has to be lobbed."), EContactSquadRole::Rifleman);
+			S.Weapons = { FKit{ EContactWeapon::ShortCarbine, 5 }, FKit{ EContactWeapon::GrenadeLauncher, 10 } };
+			S.Loadout = Common(true);
+			S.Loadout.Add(FContactItem::Rifle556()).Add(FContactItem::MedicalKit()).Add(Stack(TEXT("Magazine 5.56 x30"), 0.47f, 5, EContactSlot::Belt)).Add(One(TEXT("Grenade launcher 40 mm"), 2.3f, EContactSlot::Back)).Add(Stack(TEXT("40 mm grenade"), 0.23f, 10, EContactSlot::Belt));
+		}
+		{
+			FContactRoleSpec& S = Add(EContactRole::Armory, TEXT("armory"), TEXT("Armory"), TEXT("Every rifle and pistol in the catalogue (plus shotgun, grenade launcher and RPG). Cycle weapons to try each model. For testing and browsing the arsenal."), EContactSquadRole::Rifleman);
 			S.Loadout = Common(true);
 			S.Loadout.Add(FContactItem::Rifle556()).Add(FContactItem::MedicalKit());
 			for (int32 i = 0; i < static_cast<int32>(EContactWeapon::Count); ++i)
@@ -154,6 +163,7 @@ namespace ContactRoles
 		UE_LOG(LogTemp, Display, TEXT("CONTACT role: %s takes the %s kit"), *Soldier->GetName(), *Get(Role).Name);
 		if (Soldier->Weapon) { Soldier->Weapon->SetCarried(Get(Role).Weapons); }
 		Soldier->SetRole(Role);   // SetRole → ApplyKit (mass, armour, worn gear)
+		Soldier->GiveGrenades(2, 1, 1);
 		if (Soldier->Weapon) { Soldier->ShowWeapon(Soldier->Weapon->GetActiveKind()); }
 	}
 }

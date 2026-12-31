@@ -20,7 +20,7 @@ class USoundAttenuation;
 
 namespace ContactAudio
 {
-	enum class ESound : uint8 { RifleShot, PistolShot, BulletCrack, Footstep, BulletImpact, Explosion, DebrisCrash, RadioSquelch, UIClick, Reload, Breath, Thunder, ShotgunShot, Ringing, Count };
+	enum class ESound : uint8 { RifleShot, PistolShot, BulletCrack, Footstep, BulletImpact, Explosion, DebrisCrash, RadioSquelch, UIClick, Reload, Breath, Thunder, ShotgunShot, Ringing, BodyHit, BodyHurt, Count };
 
 	struct FPcm
 	{
@@ -35,6 +35,11 @@ namespace ContactAudio
 	CONTACTSYSTEMS_API float PeakDb(const FPcm& P);
 	/** Brightness: the energy-weighted mean frequency. */
 	CONTACTSYSTEMS_API float SpectralCentroidHz(const FPcm& P);
+	/** 1 at the listener, falling with distance; gunshots stay audible farther than footsteps and reach silence at MaxHearCm. */
+	CONTACTSYSTEMS_API float DistanceGain(ESound Sound, float DistanceCm);
+	CONTACTSYSTEMS_API float ShotLoudness(ESound Sound);
+	/** Adds the short reflections of a room. bFullRoom is the listener standing inside; otherwise only the source is indoors. */
+	CONTACTSYSTEMS_API void ApplyHouseRoom(FPcm& Pcm, bool bFullRoom);
 	CONTACTSYSTEMS_API bool SaveWav(const FPcm& P, const FString& Path);
 	/** Read a 16-bit PCM WAV (mono, or stereo which is averaged to mono). */
 	CONTACTSYSTEMS_API bool LoadWav(const FString& Path, FPcm& Out);
@@ -97,19 +102,23 @@ namespace ContactAudio
 		}
 	};
 
-	/** Real-time engine: firing pulses of a 4-stroke V8 (or any cylinder count) at a given RPM, with intake and mechanical noise. */
+	/** Real-time engine: firing pulses of a 4-stroke V8 (or any cylinder count) at a given RPM, with intake and mechanical noise. Helicopters use a rotor/turbine model instead. */
 	struct CONTACTSYSTEMS_API FEngineSynth
 	{
 		float Rpm = 800.f;
 		float Throttle = 0.f;
 		int32 Cylinders = 6;
+		bool bHelicopter = false;
 		/** Recorded engine loops (idle .. redline). When present they carry the low-end body; the synthesiser adds the firing pulses. */
 		TArray<FPcmPtr> Loops;
 		void Generate(int16* Out, int32 Count, int32 SampleRate);
 	private:
 		FLoopReader ReaderA, ReaderB;
 		double Phase = 0.0;
+		double RotorPhase = 0.0;
+		double TailPhase = 0.0;
 		float LP1 = 0.f, LP2 = 0.f;
+		float RotorLP = 0.f;
 		uint32 Rng = 12345;
 	};
 
@@ -157,14 +166,14 @@ public:
 	virtual bool IsTickable() const override { return !IsTemplate(); }
 
 	/** Play a synthesised one-shot in the world. With bSpeedOfSound the sound is delayed by distance / 343 m/s from the listener. PreferTag selects a weapon-specific bank clip when present. */
-	void PlayAt(ContactAudio::ESound Sound, const FVector& Location, float Volume = 1.f, EContactSurface Surface = EContactSurface::Default, bool bSpeedOfSound = true, float PitchScale = 1.f, const TCHAR* PreferTag = nullptr);
+	void PlayAt(ContactAudio::ESound Sound, const FVector& Location, float Volume = 1.f, EContactSurface Surface = EContactSurface::Default, bool bSpeedOfSound = true, float PitchScale = 1.f, const TCHAR* PreferTag = nullptr, float ExtraDelaySec = 0.f);
 	/** 2D (UI) sound. */
 	void PlayUI(ContactAudio::ESound Sound, float Volume = 1.f);
 
 	/** Wind and rain follow the weather. Started on demand for the local listener. */
 	void EnsureAmbience();
-	/** An engine loop attached to an actor. Call UpdateEngine every frame with the live RPM. */
-	UAudioComponent* StartEngine(AActor* Owner, int32 Cylinders = 6);
+	/** An engine loop attached to an actor. Call UpdateEngine every frame with the live RPM. bHelicopter uses a rotor/turbine synth. */
+	UAudioComponent* StartEngine(AActor* Owner, int32 Cylinders = 6, bool bHelicopter = false);
 	void UpdateEngine(UAudioComponent* Component, float Rpm, float Throttle);
 
 	float MasterVolume = 1.f;
@@ -174,13 +183,19 @@ public:
 	/** The ambience mixer (null until EnsureAmbience), for tests. */
 	const ContactAudio::FAmbientSynth* GetAmbience() const { return Ambience.Get(); }
 	int32 GetPendingCount() const { return Pending.Num(); }
+	/** True when a roof is close overhead at this point. */
+	bool IsIndoors(const FVector& Location) const;
+	/** 0 when nothing stands between the listener and the source, up to 1 when walls block the sound. */
+	float OcclusionBetween(const FVector& Listener, const FVector& Source) const;
+	int32 GetLastOccludedPlayCount() const { return OccludedPlays; }
+	int32 GetLastIndoorPlayCount() const { return IndoorPlays; }
 	bool HasAudioDevice() const;
 
 private:
 	struct FPending { ContactAudio::ESound Sound; FVector Location; float Volume; EContactSurface Surface; float PitchScale; double PlayAt; FString PreferTag; };
 	void PlayNow(const FPending& P);
 	void PruneVoices();
-	const ContactAudio::FPcm& Cached(ContactAudio::ESound Sound, EContactSurface Surface, int32 Variant);
+	const ContactAudio::FPcm& Cached(ContactAudio::ESound Sound, EContactSurface Surface, int32 Variant, const FString& PreferTag = FString());
 
 	TMap<uint64, ContactAudio::FPcm> Cache;
 	TArray<FPending> Pending;
@@ -192,6 +207,8 @@ private:
 	int32 PlayedCount = 0;
 	int32 RecordedPlayCount = 0;
 	int32 VariantCounter = 0;
-	static constexpr int32 MaxPending = 48;
+	int32 OccludedPlays = 0;
+	int32 IndoorPlays = 0;
+	static constexpr int32 MaxPending = 512;
 	static constexpr int32 MaxOneShots = 24;
 };

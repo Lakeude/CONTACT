@@ -16,5 +16,7 @@ public class ContactCamera : ModuleRules
 			"Engine",
 			"ContactCore",
 		});
+		// The footage look reads the metered scene brightness through a scene view extension.
+		PrivateDependencyModuleNames.AddRange(new string[] { "RenderCore", "RHI" });
 	}
 }

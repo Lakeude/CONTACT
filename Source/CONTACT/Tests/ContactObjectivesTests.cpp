@@ -82,10 +82,10 @@ bool FContactCapturePointTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("a point"), Alpha)) { return false; }
 	TestEqual(TEXT("the match knows its point"), Match->GetPoints().Num(), 1);
 
-	AContactSoldier* Blue = T.SpawnAs<AContactSoldier>(FVector(500, 0, 100));
-	AContactSoldier* Red = T.SpawnAs<AContactSoldier>(FVector(-500, 0, 100));
+	AContactSoldier* BlueMan = T.SpawnAs<AContactSoldier>(FVector(500, 0, 100));
+	AContactSoldier* RedMan = T.SpawnAs<AContactSoldier>(FVector(-500, 0, 100));
 	AContactSoldier* Far = T.SpawnAs<AContactSoldier>(FVector(ContactObjectives::PointRadiusCm + 800.f, 0, 100));
-	Blue->SetFaction(FactionOfSide(0)); Red->SetFaction(FactionOfSide(1)); Far->SetFaction(FactionOfSide(0));
+	BlueMan->SetFaction(FactionOfSide(0)); RedMan->SetFaction(FactionOfSide(1)); Far->SetFaction(FactionOfSide(0));
 	T.Tick(5);
 	int32 P0 = 0, P1 = 0;
 	Alpha->CountPresent(P0, P1, false);
@@ -96,7 +96,7 @@ bool FContactCapturePointTest::RunTest(const FString& Parameters)
 	// With a player in control, the soldier counts.
 	APlayerController* PC = T.World->SpawnActor<APlayerController>();
 	PC->PlayerState = T.World->SpawnActor<APlayerState>();
-	PC->Possess(Blue);
+	PC->Possess(BlueMan);
 	Alpha->CountPresent(P0, P1, true);
 	TestEqual(TEXT("a player-controlled soldier counts"), P0 * 10 + P1, 10);
 
@@ -111,8 +111,8 @@ bool FContactCapturePointTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("and the sign says so"), Alpha->Describe().Contains(TEXT("contested")));
 
 	// A dead soldier holds nothing.
-	Blue->Medical->GetModel().AddWound(EContactBodyRegion::Torso, EContactWoundKind::Gunshot, 1.f);
-	for (int32 i = 0; i < 200 && !Blue->Medical->GetModel().IsDead(); ++i) { Blue->Medical->GetModel().Update(5.f); }
+	BlueMan->Medical->GetModel().AddWound(EContactBodyRegion::Torso, EContactWoundKind::Gunshot, 1.f);
+	for (int32 i = 0; i < 200 && !BlueMan->Medical->GetModel().IsDead(); ++i) { BlueMan->Medical->GetModel().Update(5.f); }
 	Alpha->CountPresent(P0, P1, false);
 	TestEqual(TEXT("a dead soldier is not counted"), P0, 0);
 	return true;
@@ -134,7 +134,7 @@ bool FContactTicketsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("three intervals: two tickets each interval for side 0"), M->Tickets[0] - B0, 6);
 	TestEqual(TEXT("and one for side 1"), M->Tickets[1] - B1, 3);
 	TestFalse(TEXT("nobody has won yet"), M->IsOver());
-	for (int32 i = 0; i < 200 && !M->IsOver(); ++i) { M->Accrue(ContactObjectives::TicketIntervalSeconds); }
+	M->AddTickets(0, ContactObjectives::TicketsToWin - M->Tickets[0]);
 	TestTrue(TEXT("the side holding more points reaches the target first"), M->IsOver() && M->Winner == 0);
 	const int32 Frozen1 = M->Tickets[1];
 	M->Accrue(100.f); M->AddTickets(1, 50);

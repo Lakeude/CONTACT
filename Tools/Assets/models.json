@@ -1,5 +1,10 @@
 ﻿{
     "source":  "https://tevy.dev (CC0 1.0). Each entry downloads https://tevy.dev/models/\u003cslug\u003e/v1/lod0.glb (and lod1 for mid-distance when present).",
+    "sources":  {
+                    "_comment":  "Where the game's slug differs from the tevy slug it is fetched from. The game's slug is fixed: code, maps and tests key off it.",
+                    "offroad-4x4":  "suv",
+                    "vintage-prop-fighter":  "delta-fighter"
+                },
     "models":  [
                    "assault-rifle",
                    "service-pistol",
@@ -79,12 +84,6 @@
                    "concrete-wall",
                    "ph-bolt-rifle",
                    "ph-service-pistol",
-                   "ph-pump-shotgun",
-                   "armoured-scrap-truck",
-                   "muscle-car",
-                   "tow-truck",
-                   "fire-engine",
-                   "cement-mixer-truck",
-                   "stealth-fighter"
+                   "ph-pump-shotgun"
                ]
 }

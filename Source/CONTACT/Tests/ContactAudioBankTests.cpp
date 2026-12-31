@@ -412,4 +412,25 @@ bool FContactBreathClipsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContactGunshotDistanceTest, "Contact.Audio.GunshotsAreLouderAndFallOffWithDistance", ContactABFlags)
+bool FContactGunshotDistanceTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("a rifle shot is louder than the old unity gain"), ContactAudio::ShotLoudness(ESound::RifleShot) > 4.75f);
+	TestTrue(TEXT("a pistol shot is louder than the old unity gain"), ContactAudio::ShotLoudness(ESound::PistolShot) > 4.75f);
+	TestTrue(TEXT("a shotgun blast is louder than the old unity gain"), ContactAudio::ShotLoudness(ESound::ShotgunShot) > 4.75f);
+	const float Near = ContactAudio::DistanceGain(ESound::RifleShot, 500.f);
+	const float Street = ContactAudio::DistanceGain(ESound::RifleShot, 5000.f);
+	const float Mid = ContactAudio::DistanceGain(ESound::RifleShot, 8000.f);
+	const float Far = ContactAudio::DistanceGain(ESound::RifleShot, 25000.f);
+	const float Gone = ContactAudio::DistanceGain(ESound::RifleShot, 70000.f);
+	AddInfo(FString::Printf(TEXT("rifle gain: 5 m %.2f, 50 m %.2f, 80 m %.2f, 250 m %.2f, 700 m %.2f"), Near, Street, Mid, Far, Gone));
+	TestEqual(TEXT("a shot beside the listener is full level"), Near, 1.f);
+	TestTrue(TEXT("50 m is quieter than a shot beside the listener"), Street < Near * 0.70f && Street > 0.12f);
+	TestTrue(TEXT("80 m is quieter than 50 m"), Mid < Street && Mid > 0.06f);
+	TestTrue(TEXT("250 m is a distant report, not the same as 80 m"), Far < Mid * 0.55f && Far > 0.f);
+	TestEqual(TEXT("past 650 m the shot is silent"), Gone, 0.f);
+	TestTrue(TEXT("a footstep dies sooner than a gunshot"), ContactAudio::DistanceGain(ESound::Footstep, 40000.f) < Far);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

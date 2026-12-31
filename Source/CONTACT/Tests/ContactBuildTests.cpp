@@ -26,6 +26,13 @@ bool FContactBuildCatalogTest::RunTest(const FString& Parameters)
 		const FContactBuildPiece* P = ContactBuild::At(i);
 		TestNotNull(TEXT("piece"), P);
 		TestTrue(TEXT("has a label"), P && FCString::Strlen(P->Label) > 0);
+		if (P && P->bProcedural)
+		{
+			// Razor wire, the mortar pit, the forward base and the rally point are modelled in code.
+			TestFalse(TEXT("id unique"), Ids.Contains(FName(P->Id)));
+			Ids.Add(FName(P->Id));
+			continue;
+		}
 		TestTrue(TEXT("has a model slug"), P && FCString::Strlen(P->ModelSlug) > 0);
 		TestTrue(TEXT("costs at least 1"), P && P->CostBuild >= 1);
 		TestFalse(TEXT("id unique"), Ids.Contains(FName(P->Id)));

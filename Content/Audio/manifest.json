@@ -3658,6 +3658,2081 @@
    "tag": "mwp-flare-pistol",
    "minDistCm": 0,
    "maxDistCm": 4000
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_head_01.wav",
+   "gain": 1.15,
+   "seconds": 0.158,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_neck_02.wav",
+   "gain": 1.15,
+   "seconds": 0.147,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_torso_03.wav",
+   "gain": 1.15,
+   "seconds": 0.139,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_arml_04.wav",
+   "gain": 1.15,
+   "seconds": 0.131,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_armr_05.wav",
+   "gain": 1.15,
+   "seconds": 0.124,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_legl_06.wav",
+   "gain": 1.15,
+   "seconds": 0.117,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_legr_07.wav",
+   "gain": 1.15,
+   "seconds": 0.201,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_head_08.wav",
+   "gain": 1.15,
+   "seconds": 0.188,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_neck_09.wav",
+   "gain": 1.15,
+   "seconds": 0.176,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_torso_10.wav",
+   "gain": 1.15,
+   "seconds": 0.166,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_arml_11.wav",
+   "gain": 1.15,
+   "seconds": 0.157,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_armr_12.wav",
+   "gain": 1.15,
+   "seconds": 0.149,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_legl_13.wav",
+   "gain": 1.15,
+   "seconds": 0.166,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_legr_14.wav",
+   "gain": 1.15,
+   "seconds": 0.156,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_head_15.wav",
+   "gain": 1.15,
+   "seconds": 0.146,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_neck_16.wav",
+   "gain": 1.15,
+   "seconds": 0.138,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_torso_17.wav",
+   "gain": 1.15,
+   "seconds": 0.131,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_arml_18.wav",
+   "gain": 1.15,
+   "seconds": 0.124,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_armr_19.wav",
+   "gain": 1.15,
+   "seconds": 0.225,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_legl_20.wav",
+   "gain": 1.15,
+   "seconds": 0.211,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_legr_21.wav",
+   "gain": 1.15,
+   "seconds": 0.198,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_head_22.wav",
+   "gain": 1.15,
+   "seconds": 0.187,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_neck_23.wav",
+   "gain": 1.15,
+   "seconds": 0.178,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_torso_24.wav",
+   "gain": 1.15,
+   "seconds": 0.169,
+   "source": "freesound-justinvoke-bullet-blood",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_head_25.wav",
+   "gain": 1.05,
+   "seconds": 0.351,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_neck_26.wav",
+   "gain": 1.05,
+   "seconds": 0.323,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_torso_27.wav",
+   "gain": 1.05,
+   "seconds": 0.279,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_neck_28.wav",
+   "gain": 1.05,
+   "seconds": 0.45,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_torso_29.wav",
+   "gain": 1.05,
+   "seconds": 0.44,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_arml_30.wav",
+   "gain": 1.05,
+   "seconds": 0.41,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_torso_31.wav",
+   "gain": 1.05,
+   "seconds": 0.45,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_arml_32.wav",
+   "gain": 1.05,
+   "seconds": 0.45,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_armr_33.wav",
+   "gain": 1.05,
+   "seconds": 0.45,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_arml_34.wav",
+   "gain": 1.05,
+   "seconds": 0.399,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_armr_35.wav",
+   "gain": 1.05,
+   "seconds": 0.367,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legl_36.wav",
+   "gain": 1.05,
+   "seconds": 0.333,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_armr_37.wav",
+   "gain": 1.05,
+   "seconds": 0.415,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legl_38.wav",
+   "gain": 1.05,
+   "seconds": 0.382,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legr_39.wav",
+   "gain": 1.05,
+   "seconds": 0.354,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legl_40.wav",
+   "gain": 1.05,
+   "seconds": 0.373,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legr_41.wav",
+   "gain": 1.05,
+   "seconds": 0.343,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_head_42.wav",
+   "gain": 1.05,
+   "seconds": 0.31,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legr_43.wav",
+   "gain": 1.05,
+   "seconds": 0.45,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_head_44.wav",
+   "gain": 1.05,
+   "seconds": 0.45,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_neck_45.wav",
+   "gain": 1.05,
+   "seconds": 0.45,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_head_46.wav",
+   "gain": 1.05,
+   "seconds": 0.45,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_neck_47.wav",
+   "gain": 1.05,
+   "seconds": 0.45,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_torso_48.wav",
+   "gain": 1.05,
+   "seconds": 0.425,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_neck_49.wav",
+   "gain": 1.05,
+   "seconds": 0.337,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_torso_50.wav",
+   "gain": 1.05,
+   "seconds": 0.31,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_arml_51.wav",
+   "gain": 1.05,
+   "seconds": 0.287,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_torso_52.wav",
+   "gain": 1.05,
+   "seconds": 0.388,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_arml_53.wav",
+   "gain": 1.05,
+   "seconds": 0.357,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_armr_54.wav",
+   "gain": 1.05,
+   "seconds": 0.331,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_arml_55.wav",
+   "gain": 1.05,
+   "seconds": 0.344,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_armr_56.wav",
+   "gain": 1.05,
+   "seconds": 0.317,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legl_57.wav",
+   "gain": 1.05,
+   "seconds": 0.293,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_armr_58.wav",
+   "gain": 1.05,
+   "seconds": 0.444,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legl_59.wav",
+   "gain": 1.05,
+   "seconds": 0.408,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legr_60.wav",
+   "gain": 1.05,
+   "seconds": 0.377,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legl_61.wav",
+   "gain": 1.05,
+   "seconds": 0.287,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legr_62.wav",
+   "gain": 1.05,
+   "seconds": 0.265,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_head_63.wav",
+   "gain": 1.05,
+   "seconds": 0.245,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legr_64.wav",
+   "gain": 1.05,
+   "seconds": 0.303,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_head_65.wav",
+   "gain": 1.05,
+   "seconds": 0.279,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_neck_66.wav",
+   "gain": 1.05,
+   "seconds": 0.259,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_head_67.wav",
+   "gain": 1.05,
+   "seconds": 0.311,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_neck_68.wav",
+   "gain": 1.05,
+   "seconds": 0.287,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_torso_69.wav",
+   "gain": 1.05,
+   "seconds": 0.264,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_neck_70.wav",
+   "gain": 1.05,
+   "seconds": 0.45,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_torso_71.wav",
+   "gain": 1.05,
+   "seconds": 0.446,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_arml_72.wav",
+   "gain": 1.05,
+   "seconds": 0.413,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_torso_73.wav",
+   "gain": 1.05,
+   "seconds": 0.45,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_arml_74.wav",
+   "gain": 1.05,
+   "seconds": 0.45,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_armr_75.wav",
+   "gain": 1.05,
+   "seconds": 0.45,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_arml_76.wav",
+   "gain": 1.05,
+   "seconds": 0.431,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_armr_77.wav",
+   "gain": 1.05,
+   "seconds": 0.397,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legl_78.wav",
+   "gain": 1.05,
+   "seconds": 0.368,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_armr_79.wav",
+   "gain": 1.05,
+   "seconds": 0.411,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legl_80.wav",
+   "gain": 1.05,
+   "seconds": 0.378,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legr_81.wav",
+   "gain": 1.05,
+   "seconds": 0.351,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legl_82.wav",
+   "gain": 1.05,
+   "seconds": 0.447,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legr_83.wav",
+   "gain": 1.05,
+   "seconds": 0.411,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_head_84.wav",
+   "gain": 1.05,
+   "seconds": 0.381,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legr_85.wav",
+   "gain": 1.05,
+   "seconds": 0.383,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_head_86.wav",
+   "gain": 1.05,
+   "seconds": 0.354,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_neck_87.wav",
+   "gain": 1.05,
+   "seconds": 0.314,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_head_88.wav",
+   "gain": 1.05,
+   "seconds": 0.379,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_neck_89.wav",
+   "gain": 1.05,
+   "seconds": 0.349,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_torso_90.wav",
+   "gain": 1.05,
+   "seconds": 0.324,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_neck_91.wav",
+   "gain": 1.05,
+   "seconds": 0.349,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_torso_92.wav",
+   "gain": 1.05,
+   "seconds": 0.321,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_arml_93.wav",
+   "gain": 1.05,
+   "seconds": 0.297,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_torso_94.wav",
+   "gain": 1.05,
+   "seconds": 0.281,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_arml_95.wav",
+   "gain": 1.05,
+   "seconds": 0.259,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_armr_96.wav",
+   "gain": 1.05,
+   "seconds": 0.239,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_arml_97.wav",
+   "gain": 1.05,
+   "seconds": 0.35,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_armr_98.wav",
+   "gain": 1.05,
+   "seconds": 0.323,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legl_99.wav",
+   "gain": 1.05,
+   "seconds": 0.299,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_armr_100.wav",
+   "gain": 1.05,
+   "seconds": 0.45,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legl_101.wav",
+   "gain": 1.05,
+   "seconds": 0.45,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legr_102.wav",
+   "gain": 1.05,
+   "seconds": 0.42,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legl_103.wav",
+   "gain": 1.05,
+   "seconds": 0.45,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legr_104.wav",
+   "gain": 1.05,
+   "seconds": 0.45,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_head_105.wav",
+   "gain": 1.05,
+   "seconds": 0.45,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legr_106.wav",
+   "gain": 1.05,
+   "seconds": 0.302,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_head_107.wav",
+   "gain": 1.05,
+   "seconds": 0.28,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_neck_108.wav",
+   "gain": 1.05,
+   "seconds": 0.26,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_head_109.wav",
+   "gain": 1.05,
+   "seconds": 0.312,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_neck_110.wav",
+   "gain": 1.05,
+   "seconds": 0.285,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_torso_111.wav",
+   "gain": 1.05,
+   "seconds": 0.27,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_neck_112.wav",
+   "gain": 1.05,
+   "seconds": 0.341,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_torso_113.wav",
+   "gain": 1.05,
+   "seconds": 0.309,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_arml_114.wav",
+   "gain": 1.05,
+   "seconds": 0.286,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_torso_115.wav",
+   "gain": 1.05,
+   "seconds": 0.302,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_arml_116.wav",
+   "gain": 1.05,
+   "seconds": 0.28,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_armr_117.wav",
+   "gain": 1.05,
+   "seconds": 0.257,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_arml_118.wav",
+   "gain": 1.05,
+   "seconds": 0.347,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_armr_119.wav",
+   "gain": 1.05,
+   "seconds": 0.318,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/wet_legl_120.wav",
+   "gain": 1.05,
+   "seconds": 0.294,
+   "source": "40-wet-towel-clubpoundhitattack-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/impact_torso_121.wav",
+   "gain": 0.95,
+   "seconds": 0.358,
+   "source": "impact",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/impact_arml_122.wav",
+   "gain": 0.95,
+   "seconds": 0.35,
+   "source": "impact",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/impact_armr_123.wav",
+   "gain": 0.95,
+   "seconds": 0.339,
+   "source": "impact",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/impact_legl_124.wav",
+   "gain": 0.95,
+   "seconds": 0.336,
+   "source": "impact",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/impact_legr_125.wav",
+   "gain": 0.95,
+   "seconds": 0.335,
+   "source": "impact",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/impact_head_126.wav",
+   "gain": 0.95,
+   "seconds": 0.358,
+   "source": "impact",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/impact_neck_127.wav",
+   "gain": 0.95,
+   "seconds": 0.35,
+   "source": "impact",
+   "tag": "Neck"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/impact_torso_128.wav",
+   "gain": 0.95,
+   "seconds": 0.338,
+   "source": "impact",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/impact_arml_129.wav",
+   "gain": 0.95,
+   "seconds": 0.335,
+   "source": "impact",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/impact_armr_130.wav",
+   "gain": 0.95,
+   "seconds": 0.335,
+   "source": "impact",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_any_131.wav",
+   "gain": 1.15,
+   "seconds": 0.154,
+   "source": "freesound-justinvoke-bullet-blood"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_any_132.wav",
+   "gain": 1.15,
+   "seconds": 0.139,
+   "source": "freesound-justinvoke-bullet-blood"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_any_133.wav",
+   "gain": 1.15,
+   "seconds": 0.126,
+   "source": "freesound-justinvoke-bullet-blood"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_any_134.wav",
+   "gain": 1.15,
+   "seconds": 0.196,
+   "source": "freesound-justinvoke-bullet-blood"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_any_135.wav",
+   "gain": 1.15,
+   "seconds": 0.176,
+   "source": "freesound-justinvoke-bullet-blood"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_any_136.wav",
+   "gain": 1.15,
+   "seconds": 0.16,
+   "source": "freesound-justinvoke-bullet-blood"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_any_137.wav",
+   "gain": 1.15,
+   "seconds": 0.163,
+   "source": "freesound-justinvoke-bullet-blood"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_any_138.wav",
+   "gain": 1.15,
+   "seconds": 0.146,
+   "source": "freesound-justinvoke-bullet-blood"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_any_139.wav",
+   "gain": 1.15,
+   "seconds": 0.133,
+   "source": "freesound-justinvoke-bullet-blood"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_any_140.wav",
+   "gain": 1.15,
+   "seconds": 0.22,
+   "source": "freesound-justinvoke-bullet-blood"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_any_141.wav",
+   "gain": 1.15,
+   "seconds": 0.198,
+   "source": "freesound-justinvoke-bullet-blood"
+  },
+  {
+   "sound": "BodyHit",
+   "surface": "*",
+   "file": "BodyHit/bullet_any_142.wav",
+   "gain": 1.15,
+   "seconds": 0.18,
+   "source": "freesound-justinvoke-bullet-blood"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_head_01.wav",
+   "gain": 1.0,
+   "seconds": 0.467,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_torso_03.wav",
+   "gain": 1.0,
+   "seconds": 0.384,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_torso_05.wav",
+   "gain": 1.0,
+   "seconds": 0.361,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_arml_06.wav",
+   "gain": 1.0,
+   "seconds": 0.328,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_torso_07.wav",
+   "gain": 1.0,
+   "seconds": 0.606,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_arml_08.wav",
+   "gain": 1.0,
+   "seconds": 0.546,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_armr_09.wav",
+   "gain": 1.0,
+   "seconds": 0.497,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_arml_10.wav",
+   "gain": 1.0,
+   "seconds": 0.622,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_armr_11.wav",
+   "gain": 1.0,
+   "seconds": 0.56,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_legl_12.wav",
+   "gain": 1.0,
+   "seconds": 0.509,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_armr_13.wav",
+   "gain": 1.0,
+   "seconds": 0.758,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_legl_14.wav",
+   "gain": 1.0,
+   "seconds": 0.683,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_legr_15.wav",
+   "gain": 1.0,
+   "seconds": 0.618,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_legl_16.wav",
+   "gain": 1.0,
+   "seconds": 0.549,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_legr_17.wav",
+   "gain": 1.0,
+   "seconds": 0.495,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_head_18.wav",
+   "gain": 1.0,
+   "seconds": 0.45,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_legr_19.wav",
+   "gain": 1.0,
+   "seconds": 0.515,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_head_20.wav",
+   "gain": 1.0,
+   "seconds": 0.464,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_head_22.wav",
+   "gain": 1.0,
+   "seconds": 0.433,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_torso_24.wav",
+   "gain": 1.0,
+   "seconds": 0.355,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_torso_26.wav",
+   "gain": 1.0,
+   "seconds": 0.477,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_arml_27.wav",
+   "gain": 1.0,
+   "seconds": 0.434,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_torso_28.wav",
+   "gain": 1.0,
+   "seconds": 0.75,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_arml_29.wav",
+   "gain": 1.0,
+   "seconds": 0.675,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_armr_30.wav",
+   "gain": 1.0,
+   "seconds": 0.614,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_arml_31.wav",
+   "gain": 1.0,
+   "seconds": 0.327,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_armr_32.wav",
+   "gain": 1.0,
+   "seconds": 0.295,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_legl_33.wav",
+   "gain": 1.0,
+   "seconds": 0.269,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_armr_34.wav",
+   "gain": 1.0,
+   "seconds": 0.407,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_legl_35.wav",
+   "gain": 1.0,
+   "seconds": 0.367,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_legr_36.wav",
+   "gain": 1.0,
+   "seconds": 0.334,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_legl_37.wav",
+   "gain": 1.0,
+   "seconds": 0.48,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_legr_38.wav",
+   "gain": 1.0,
+   "seconds": 0.433,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_head_39.wav",
+   "gain": 1.0,
+   "seconds": 0.375,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_legr_40.wav",
+   "gain": 1.0,
+   "seconds": 0.559,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_head_41.wav",
+   "gain": 1.0,
+   "seconds": 0.503,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_head_43.wav",
+   "gain": 1.0,
+   "seconds": 0.835,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_torso_45.wav",
+   "gain": 1.0,
+   "seconds": 0.683,
+   "source": "15-vocal-male-strainhurtpainjump-sounds",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/grunt_head_01.wav",
+   "gain": 1.0,
+   "seconds": 1.0,
+   "source": "grunts-male-death-and-pain",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_wet_02.wav",
+   "gain": 1.1,
+   "seconds": 0.85,
+   "source": "grunts-male-death-and-pain",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/grunt_torso_03.wav",
+   "gain": 1.0,
+   "seconds": 0.47,
+   "source": "grunts-male-death-and-pain",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/grunt_arml_04.wav",
+   "gain": 1.0,
+   "seconds": 0.855,
+   "source": "grunts-male-death-and-pain",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/grunt_armr_05.wav",
+   "gain": 1.0,
+   "seconds": 1.0,
+   "source": "grunts-male-death-and-pain",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/grunt_legl_06.wav",
+   "gain": 1.0,
+   "seconds": 1.0,
+   "source": "grunts-male-death-and-pain",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/grunt_legr_07.wav",
+   "gain": 1.0,
+   "seconds": 1.0,
+   "source": "grunts-male-death-and-pain",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/grunt_head_08.wav",
+   "gain": 1.0,
+   "seconds": 1.0,
+   "source": "grunts-male-death-and-pain",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_wet_09.wav",
+   "gain": 1.1,
+   "seconds": 0.85,
+   "source": "grunts-male-death-and-pain",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/grunt_torso_10.wav",
+   "gain": 1.0,
+   "seconds": 1.0,
+   "source": "grunts-male-death-and-pain",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/grunt_arml_11.wav",
+   "gain": 1.0,
+   "seconds": 0.86,
+   "source": "grunts-male-death-and-pain",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/grunt_armr_12.wav",
+   "gain": 1.0,
+   "seconds": 1.0,
+   "source": "grunts-male-death-and-pain",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/grunt_legl_13.wav",
+   "gain": 1.0,
+   "seconds": 1.0,
+   "source": "grunts-male-death-and-pain",
+   "tag": "LegL"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/grunt_legr_14.wav",
+   "gain": 1.0,
+   "seconds": 1.0,
+   "source": "grunts-male-death-and-pain",
+   "tag": "LegR"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/grunt_head_15.wav",
+   "gain": 1.0,
+   "seconds": 0.976,
+   "source": "grunts-male-death-and-pain",
+   "tag": "Head"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_wet_16.wav",
+   "gain": 1.1,
+   "seconds": 0.779,
+   "source": "grunts-male-death-and-pain",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/grunt_torso_17.wav",
+   "gain": 1.0,
+   "seconds": 0.999,
+   "source": "grunts-male-death-and-pain",
+   "tag": "Torso"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/grunt_arml_18.wav",
+   "gain": 1.0,
+   "seconds": 1.0,
+   "source": "grunts-male-death-and-pain",
+   "tag": "ArmL"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/grunt_armr_19.wav",
+   "gain": 1.0,
+   "seconds": 1.0,
+   "source": "grunts-male-death-and-pain",
+   "tag": "ArmR"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_01.wav",
+   "gain": 1.2,
+   "seconds": 0.867,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_02.wav",
+   "gain": 1.2,
+   "seconds": 0.819,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_03.wav",
+   "gain": 1.2,
+   "seconds": 0.776,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_04.wav",
+   "gain": 1.2,
+   "seconds": 0.737,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_05.wav",
+   "gain": 1.2,
+   "seconds": 0.702,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_06.wav",
+   "gain": 1.2,
+   "seconds": 0.67,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_07.wav",
+   "gain": 1.2,
+   "seconds": 0.641,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_08.wav",
+   "gain": 1.2,
+   "seconds": 0.578,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_09.wav",
+   "gain": 1.2,
+   "seconds": 0.837,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_10.wav",
+   "gain": 1.2,
+   "seconds": 0.624,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_11.wav",
+   "gain": 1.2,
+   "seconds": 0.801,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_12.wav",
+   "gain": 1.2,
+   "seconds": 0.683,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_13.wav",
+   "gain": 1.2,
+   "seconds": 0.76,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_14.wav",
+   "gain": 1.2,
+   "seconds": 0.716,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_15.wav",
+   "gain": 1.2,
+   "seconds": 0.658,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_16.wav",
+   "gain": 1.2,
+   "seconds": 0.857,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_17.wav",
+   "gain": 1.2,
+   "seconds": 0.588,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_18.wav",
+   "gain": 1.2,
+   "seconds": 0.784,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_19.wav",
+   "gain": 1.2,
+   "seconds": 0.695,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_20.wav",
+   "gain": 1.2,
+   "seconds": 0.646,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_21.wav",
+   "gain": 1.2,
+   "seconds": 0.81,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_22.wav",
+   "gain": 1.2,
+   "seconds": 0.73,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_23.wav",
+   "gain": 1.2,
+   "seconds": 0.635,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/gargle_24.wav",
+   "gain": 1.2,
+   "seconds": 0.828,
+   "source": "freesound-breviceps-choke",
+   "tag": "Gargle"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_any_01.wav",
+   "gain": 1.0,
+   "seconds": 0.422,
+   "source": "15-vocal-male-strainhurtpainjump-sounds"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_any_02.wav",
+   "gain": 1.0,
+   "seconds": 0.361,
+   "source": "15-vocal-male-strainhurtpainjump-sounds"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_any_03.wav",
+   "gain": 1.0,
+   "seconds": 0.546,
+   "source": "15-vocal-male-strainhurtpainjump-sounds"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_any_04.wav",
+   "gain": 1.0,
+   "seconds": 0.56,
+   "source": "15-vocal-male-strainhurtpainjump-sounds"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_any_05.wav",
+   "gain": 1.0,
+   "seconds": 0.683,
+   "source": "15-vocal-male-strainhurtpainjump-sounds"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_any_06.wav",
+   "gain": 1.0,
+   "seconds": 0.495,
+   "source": "15-vocal-male-strainhurtpainjump-sounds"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_any_07.wav",
+   "gain": 1.0,
+   "seconds": 0.464,
+   "source": "15-vocal-male-strainhurtpainjump-sounds"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_any_08.wav",
+   "gain": 1.0,
+   "seconds": 0.39,
+   "source": "15-vocal-male-strainhurtpainjump-sounds"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_any_09.wav",
+   "gain": 1.0,
+   "seconds": 0.477,
+   "source": "15-vocal-male-strainhurtpainjump-sounds"
+  },
+  {
+   "sound": "BodyHurt",
+   "surface": "*",
+   "file": "BodyHurt/pain_any_10.wav",
+   "gain": 1.0,
+   "seconds": 0.675,
+   "source": "15-vocal-male-strainhurtpainjump-sounds"
   }
  ]
 }

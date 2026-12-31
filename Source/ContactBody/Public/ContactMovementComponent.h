@@ -18,6 +18,9 @@ struct FContactLocomotionModifiers
 	bool bMedicalSprintAllowed = true;
 	float WeaponSpeedScale = 1.f;       // aiming a weapon slows you (ContactSystems)
 	float CarrySpeedScale = 1.f;        // hauling a casualty slows you a great deal, and you cannot sprint or climb with one
+	float WaterSpeedScale = 1.f;        // wading and swimming drag (ContactSystems)
+	bool bWaterSprintAllowed = true;
+	bool bStaggering = false;           // fighting for balance after a hit (FContactBalance): he stumbles on, slow, and cannot sprint
 };
 
 /** Custom movement modes (UCharacterMovementComponent::CustomMovementMode). */
@@ -133,6 +136,7 @@ public:
 	virtual void PhysCustom(float DeltaTime, int32 Iterations) override;
 	virtual float GetMaxSpeed() const override;
 	virtual float GetMaxAcceleration() const override;
+	virtual void ApplyVelocityBraking(float DeltaTime, float Friction, float BrakingDeceleration) override;
 	virtual void UpdateCharacterStateBeforeMovement(float DeltaSeconds) override;
 	virtual void PhysicsRotation(float DeltaTime) override;
 	virtual void UpdateFromCompressedFlags(uint8 Flags) override;

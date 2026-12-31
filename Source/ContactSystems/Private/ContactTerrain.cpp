@@ -33,7 +33,7 @@ namespace ContactMaterials
 		case EContactSurface::Sand: Name = TEXT("Sand"); break;
 		case EContactSurface::Mud: Name = TEXT("Mud"); break;
 		case EContactSurface::Snow: Name = TEXT("Snow"); break;
-		case EContactSurface::ShallowWater: Name = TEXT("Mud"); break;
+		case EContactSurface::ShallowWater: Name = TEXT("Water"); break;
 		case EContactSurface::Glass: Name = TEXT("Plaster"); break;
 		default: break;
 		}
@@ -80,34 +80,68 @@ namespace ContactTerrain
 			TArray<FSiteG> Sites;
 			TArray<FSeg> Segs;
 			TArray<FWater> Waters;
+			TArray<ContactMaps::FBerm> Berms;
+			TArray<ContactMaps::FBerm> Pits;
+			TArray<ContactMaps::FPool> Ponds, Muds;
+			static double FromLine(const FVector2D& A, const FVector2D& B, double X, double Y)
+			{
+				const FVector2D AB = B - A, AP = FVector2D(X, Y) - A;
+				return FVector2D::Distance(FVector2D(X, Y), A + AB * FMath::Clamp(FVector2D::DotProduct(AP, AB) / FMath::Max(AB.SizeSquared(), 1.0), 0.0, 1.0));
+			}
+			bool IsMud(double X, double Y) const { for (const ContactMaps::FPool& P : Muds) { if (FromLine(P.A, P.B, X, Y) < P.HalfW) { return true; } } return false; }
+			TArray<ContactMaps::FRoad> Dirt;   // yards of packed earth, painted into the ground
 			TMap<int64, TArray<int32>> Grid;
 			TMap<int64, TArray<int32>> WaterGrid;
 			static constexpr double CellCm = 12000.0;
 
 			static int64 Key(int32 CX, int32 CY) { return (static_cast<int64>(CX) << 32) ^ static_cast<int64>(static_cast<uint32>(CY)); }
 
+			/** Returns the riverbed carve depth at (X, Y) and writes the nominal channel depth if inside a named river. */
+			double WaterDig(double X, double Y, double& OutDepth) const
+			{
+				OutDepth = 0.0;
+				if (Waters.Num() == 0) { return 0.0; }
+				const int32 CX = FMath::FloorToInt(X / CellCm), CY = FMath::FloorToInt(Y / CellCm);
+				const TArray<int32>* Cell = WaterGrid.Find(Key(CX, CY));
+				if (!Cell) { return 0.0; }
+				double Dig = 0.0;
+				for (const int32 Idx : *Cell)
+				{
+					const FWater& W = Waters[Idx];
+					const FVector2D AB = W.B - W.A, AP = FVector2D(X, Y) - W.A;
+					const double U = FMath::Clamp(FVector2D::DotProduct(AP, AB) / FMath::Max(AB.SizeSquared(), 1.0), 0.0, 1.0);
+					const double D = FVector2D::Distance(FVector2D(X, Y), W.A + AB * U);
+					if (D >= W.HalfW + W.Blend) { continue; }
+					const double T = 1.0 - Smooth(W.HalfW, W.HalfW + W.Blend, D);
+					if (W.Depth * T > Dig)
+					{
+						Dig = W.Depth * T;
+						OutDepth = W.Depth;
+					}
+				}
+				return Dig;
+			}
+
+			/** How worn to bare earth the ground is at (X, Y): 1 inside a yard, fading out over a few metres past its edge. */
+			double DirtAt(double X, double Y) const
+			{
+				double Worn = 0.0;
+				for (const ContactMaps::FRoad& R : Dirt)
+				{
+					const FVector2D Along = (R.B - R.A).GetSafeNormal(), From = FVector2D(X, Y) - (R.A + R.B) * 0.5;
+					const double U = FMath::Abs(FVector2D::DotProduct(From, Along)) - FVector2D::Distance(R.A, R.B) * 0.5;
+					const double V = FMath::Abs(FVector2D::CrossProduct(Along, From)) - R.Width * 0.5;
+					const double Outside = FVector2D(FMath::Max(U, 0.0), FMath::Max(V, 0.0)).Size();
+					Worn = FMath::Max(Worn, 1.0 - Smooth(0.0, 700.0, Outside));
+				}
+				return Worn;
+			}
+
 			double Apply(double X, double Y, double H) const
 			{
 				// Named rivers dig first so valleys exist before roads are graded across them.
-				if (Waters.Num() > 0)
-				{
-					const int32 CX = FMath::FloorToInt(X / CellCm), CY = FMath::FloorToInt(Y / CellCm);
-					if (const TArray<int32>* Cell = WaterGrid.Find(Key(CX, CY)))
-					{
-						double Dig = 0.0;
-						for (const int32 Idx : *Cell)
-						{
-							const FWater& W = Waters[Idx];
-							const FVector2D AB = W.B - W.A, AP = FVector2D(X, Y) - W.A;
-							const double U = FMath::Clamp(FVector2D::DotProduct(AP, AB) / FMath::Max(AB.SizeSquared(), 1.0), 0.0, 1.0);
-							const double D = FVector2D::Distance(FVector2D(X, Y), W.A + AB * U);
-							if (D >= W.HalfW + W.Blend) { continue; }
-							const double T = 1.0 - Smooth(W.HalfW, W.HalfW + W.Blend, D);
-							Dig = FMath::Max(Dig, W.Depth * T);
-						}
-						H -= Dig;
-					}
-				}
+				double NamedDepth = 0.0;
+				H -= WaterDig(X, Y, NamedDepth);
 				// Roads (where two of them meet their heights are averaged by how close each is, so there is no step at a junction)...
 				if (Segs.Num() > 0)
 				{
@@ -137,7 +171,18 @@ namespace ContactTerrain
 					const double T = 1.0 - Smooth(S.Flat, S.Flat + S.Blend, D);
 					H = FMath::Lerp(H, S.Z, T);
 				}
-				return H;
+				// Banks of earth stand on the finished ground; where two meet the higher one wins, so a corner is not a double-height lump.
+				double Bank = 0.0;
+				for (const ContactMaps::FBerm& W : Berms)
+				{
+					const FVector2D AB = W.B - W.A, AP = FVector2D(X, Y) - W.A;
+					const double U = FMath::Clamp(FVector2D::DotProduct(AP, AB) / FMath::Max(AB.SizeSquared(), 1.0), 0.0, 1.0);
+					const double D = FVector2D::Distance(FVector2D(X, Y), W.A + AB * U);
+					Bank = FMath::Max(Bank, W.Height * (1.0 - Smooth(W.CrestHalfWidth, W.CrestHalfWidth + W.SlopeWidth, D)));
+				}
+				double Dug = 0.0;
+				for (const ContactMaps::FBerm& W : Pits) { Dug = FMath::Max(Dug, W.Height * (1.0 - Smooth(W.CrestHalfWidth, W.CrestHalfWidth + W.SlopeWidth, FromLine(W.A, W.B, X, Y)))); }
+				return H + Bank - Dug;
 			}
 		};
 
@@ -152,15 +197,19 @@ namespace ContactTerrain
 				{
 					if (!Info.bScenery) { continue; }
 					const ContactMaps::FLayout& L = ContactMaps::GetLayout(Info.Id);
-					if (!L.bMassive) { continue; }
+					if (!L.bMassive && L.Sites.Num() == 0) { continue; }   // a small map is only graded when it asks for levelled ground
 					TSharedPtr<FFeatures> F = MakeShared<FFeatures>();
 					F->Relief = L.Relief;
 					const int32 S = Info.TerrainSeed;
 					auto Base = [&](double X, double Y) { return RawHeight(S, X, Y) * F->Relief; };
 					for (const ContactMaps::FSite& Site : L.Sites)
 					{
-						F->Sites.Add({ Site.At, Site.FlatRadius, Site.BlendRadius, Base(Site.At.X, Site.At.Y) });
+						// The models of a small map stand at Z = 0, so its ground is levelled to exactly that.
+						F->Sites.Add({ Site.At, Site.FlatRadius, Site.BlendRadius, L.bMassive ? Base(Site.At.X, Site.At.Y) : 0.0 });
 					}
+					F->Berms = L.Berms;
+					F->Pits = L.Pits; F->Ponds = L.Ponds; F->Muds = L.Muds;
+					for (const ContactMaps::FRoad& R : L.Roads) { if (R.bDirt) { F->Dirt.Add(R); } }
 					// Sites whose flat ground touches (an airfield is several of them end to end) share one level, or the strip would have a step in it.
 					{
 						TArray<int32> Group; for (int32 i = 0; i < F->Sites.Num(); ++i) { Group.Add(i); }
@@ -247,6 +296,37 @@ namespace ContactTerrain
 								if (D < Reach) { Z[i] = FMath::Lerp(Z[i], Site.Z, 1.0 - Smooth(Site.Flat * 0.6, Reach, D)); }
 							}
 						}
+						// Hold every stretch to a grade a vehicle can climb, including where junctions and levelled places pull the profile.
+						constexpr double MaxGrade = 0.07;
+						// Inside a levelled place the ground is held at the place's level, so the road there keeps that level too.
+						TArray<bool> Fixed;
+						Fixed.Init(false, P.Num());
+						for (int32 i = 0; i < P.Num(); ++i)
+						{
+							for (const FFeatures::FSiteG& Site : F->Sites)
+							{
+								if (FVector2D::Distance(P[i], Site.C) < Site.Flat + Site.Blend)
+								{
+									Z[i] = FMath::Lerp(Z[i], Site.Z, 1.0 - Smooth(Site.Flat, Site.Flat + Site.Blend, FVector2D::Distance(P[i], Site.C)));
+									if (FVector2D::Distance(P[i], Site.C) <= Site.Flat) { Z[i] = Site.Z; Fixed[i] = true; }
+								}
+							}
+						}
+						for (int32 Pass = 0; Pass < 4; ++Pass)
+						{
+							for (int32 i = 1; i < P.Num(); ++i)
+							{
+								if (Fixed[i]) { continue; }
+								const double Limit = MaxGrade * FVector2D::Distance(P[i], P[i - 1]);
+								Z[i] = FMath::Clamp(Z[i], Z[i - 1] - Limit, Z[i - 1] + Limit);
+							}
+							for (int32 i = P.Num() - 2; i >= 0; --i)
+							{
+								if (Fixed[i]) { continue; }
+								const double Limit = MaxGrade * FVector2D::Distance(P[i], P[i + 1]);
+								Z[i] = FMath::Clamp(Z[i], Z[i + 1] - Limit, Z[i + 1] + Limit);
+							}
+						}
 						for (int32 i = 0; i < P.Num(); ++i) { Done.Add(TPair<FVector2D, double>(P[i], Z[i])); }
 						for (int32 i = 0; i + 1 < P.Num(); ++i)
 						{
@@ -328,8 +408,111 @@ namespace ContactTerrain
 
 	float RiverWetness(int32 Seed, double X, double Y)
 	{
-		const double Fold = RiverFold(Seed, X * 0.01, Y * 0.01);
-		return static_cast<float>(1.0 - Smooth(0.02, 0.14, Fold));
+		const double Xm = X * 0.01, Ym = Y * 0.01;
+		// Keep the flattened origin / test-map start plateau dry so it never sounds like phantom water.
+		const double Flat = Smooth(480.0, 820.0, FMath::Sqrt(Xm * Xm + Ym * Ym));
+		if (Flat <= 0.001) { return 0.f; }
+		const double Fold = RiverFold(Seed, Xm, Ym);
+		return static_cast<float>((1.0 - Smooth(0.02, 0.14, Fold)) * Flat);
+	}
+
+	/** True when a named or procedural river water surface belongs near (X, Y); OutWaterZ is anchored to the uncarved channel bank
+	    (so it stays flat inside the carved riverbed and never climbs up roads, levelled bases, or steep cliffs). */
+	bool WaterLevelAt(int32 Seed, double X, double Y, double TerrainH, double& OutWaterZ)
+	{
+		bool bHas = false;
+		OutWaterZ = TerrainH - 200.0;
+		const FFeatures* F = FeaturesFor(Seed);
+		double Relief = F ? F->Relief : 1.0;
+
+		// Suppress water inside levelled bases/airfields so flat sites never flood.
+		if (F)
+		{
+			for (const ContactMaps::FPool& P : F->Ponds)
+			{
+				if (FFeatures::FromLine(P.A, P.B, X, Y) < P.HalfW && P.Level > TerrainH - 120.0) { OutWaterZ = P.Level; return true; }
+			}
+			for (const FFeatures::FSiteG& S : F->Sites)
+			{
+				const double D = FVector2D::Distance(FVector2D(X, Y), S.C);
+				if (D < S.Flat + S.Blend * 0.55) { return false; }
+			}
+			// Named rivers: water stays inside the channel itself (not the wide bank blend), and its level comes from the
+			// riverbed on the centre line, so the surface is level across the channel and cannot climb the banks or hills.
+			const int32 WCX = FMath::FloorToInt(X / FFeatures::CellCm), WCY = FMath::FloorToInt(Y / FFeatures::CellCm);
+			if (const TArray<int32>* Cell = F->WaterGrid.Find(FFeatures::Key(WCX, WCY)))
+			{
+				for (const int32 Idx : *Cell)
+				{
+					const FFeatures::FWater& W = F->Waters[Idx];
+					const FVector2D AB = W.B - W.A, AP = FVector2D(X, Y) - W.A;
+					const double U = FMath::Clamp(FVector2D::DotProduct(AP, AB) / FMath::Max(AB.SizeSquared(), 1.0), 0.0, 1.0);
+					const FVector2D Centre = W.A + AB * U;
+					if (FVector2D::Distance(FVector2D(X, Y), Centre) > W.HalfW * 1.15) { continue; }
+					double CentreDepth = 0.0;
+					const double CentreBed = RawHeight(Seed, Centre.X, Centre.Y) * Relief - F->WaterDig(Centre.X, Centre.Y, CentreDepth);
+					const double Level = CentreBed + W.Depth * 0.55;
+					if (Level > TerrainH - 120.0)
+					{
+						OutWaterZ = FMath::Max(OutWaterZ, Level);
+						bHas = true;
+					}
+				}
+			}
+		}
+
+		const double Xm = X * 0.01, Ym = Y * 0.01;
+		const double Flat = Smooth(480.0, 820.0, FMath::Sqrt(Xm * Xm + Ym * Ym));
+		// The procedural river network carves valleys, but its water surface used to spread over the land beside them and
+		// put trees, roads and hills under water. Water is drawn only in the rivers laid out for each map.
+		if (false && Flat > 0.25)
+		{
+			const double Fold = RiverFold(Seed, Xm, Ym);
+			const double Channel = 1.0 - Smooth(0.015, 0.09, Fold);
+			// Only fill the bottom of the carved channel (Channel > 0.72), and cancel the channel carve depth
+			// so the water surface stays horizontally level across the river instead of mounding or climbing hills.
+			constexpr double WaterBank = 0.78;
+			if (Channel > 0.86)
+			{
+				const double RawH = RawHeight(Seed, X, Y);
+				// Avoid placing water on sheer mountain cliffs or roads raised above the riverbed.
+				const double RawHx = RawHeight(Seed, X + 250.0, Y) - RawHeight(Seed, X - 250.0, Y);
+				const double RawHy = RawHeight(Seed, X, Y + 250.0) - RawHeight(Seed, X, Y - 250.0);
+				const double Slope = FMath::Sqrt(RawHx * RawHx + RawHy * RawHy) / 500.0;
+				if (Slope < 0.85)
+				{
+					// Cancel RawHeight's `-Channel * 5800 * Flat` carve relative to WaterBank.
+					const double SurfaceZ = (RawH + (Channel - WaterBank) * 5800.0 * Smooth(180.0, 550.0, FMath::Sqrt(Xm * Xm + Ym * Ym))) * Relief;
+					// Clamp so a crater or glitch never turns into a 30 m wall.
+					// Keep the surface inside the carved channel: never more than the channel's own depth above its bed,
+					// and never above the ground the channel was cut from.
+					const double Uncarved = (RawH + Channel * 5800.0 * Flat) * Relief;
+					const double ClampedZ = FMath::Min3(SurfaceZ, TerrainH + Channel * 5800.0 * Flat * Relief * 0.6, Uncarved - 150.0);
+					if (ClampedZ > TerrainH - 120.0)
+					{
+						OutWaterZ = FMath::Max(OutWaterZ, ClampedZ);
+						bHas = true;
+					}
+				}
+			}
+		}
+		return bHas;
+	}
+
+	float GetWaterDepthAt(const UWorld* World, const FVector& WorldPos, double* OutWaterZ)
+	{
+		if (!World) { return 0.f; }
+		const AContactTerrainStreamer* Terrain = nullptr;
+		for (TActorIterator<AContactTerrainStreamer> It(World); It; ++It) { Terrain = *It; break; }
+		if (!Terrain) { return 0.f; }
+		const double TerrainH = HeightAt(Terrain->Seed, WorldPos.X, WorldPos.Y);
+		double WaterZ = 0.0;
+		if (!WaterLevelAt(Terrain->Seed, WorldPos.X, WorldPos.Y, TerrainH, WaterZ) || WaterZ <= TerrainH)
+		{
+			return 0.f;
+		}
+		if (OutWaterZ) { *OutWaterZ = WaterZ; }
+		return static_cast<float>(FMath::Max(0.0, WaterZ - WorldPos.Z));
 	}
 
 	double HeightAt(int32 Seed, double X, double Y)
@@ -394,9 +577,19 @@ namespace ContactTerrain
 		float Soil = static_cast<float>(FMath::Clamp(Smooth(0.55, 0.72, Patch) * 0.85 + Low * 0.55 + Smooth(0.05, 0.14, Slope) * 0.4 + Smooth(0.65, 0.85, Fine) * 0.25 + Wet * 0.55, 0.0, 1.0));
 		float Grass = FMath::Max(0.f, 1.f - Soil * 0.85f) * (1.f - Rock) * (1.f - Wet * 0.85f);
 		Soil *= (1.f - Rock);
+		if (const FFeatures* F = FeaturesFor(Seed); F && F->Dirt.Num() > 0)
+		{
+			const float Worn = static_cast<float>(F->DirtAt(X, Y));
+			Grass *= 1.f - Worn;
+			Soil = FMath::Lerp(Soil, 1.f, Worn);
+		}
 		FLayers L{ Grass, Soil, Rock, EContactSurface::Grass };
-		if (Wet > 0.72f && Rock < 0.35f) { L.Dominant = EContactSurface::ShallowWater; }
-		else if (Wet > 0.45f && Rock < 0.4f) { L.Dominant = EContactSurface::Mud; }
+		double WaterZ = 0.0;
+		const bool bInWater = WaterLevelAt(Seed, X, Y, Height, WaterZ) && WaterZ > Height - 2.0;
+		// ShallowWater surface sound only triggers where visible water is actually present.
+		if (bInWater && Rock < 0.45f) { L.Dominant = EContactSurface::ShallowWater; }
+		else if (const FFeatures* Muddy = FeaturesFor(Seed); Muddy && Muddy->IsMud(X, Y)) { L.Dominant = EContactSurface::Mud; }
+		else if (Wet > 0.55f && Rock < 0.35f) { L.Dominant = EContactSurface::Mud; }
 		else if (Rock >= Grass && Rock >= Soil) { L.Dominant = EContactSurface::Stone; }
 		else if (Soil > Grass) { L.Dominant = EContactSurface::Soil; }
 		return L;
@@ -576,6 +769,86 @@ void AContactTerrainStreamer::BuildTile(const FIntPoint& Id, int32 Lod, bool bCo
 	Tile.Mesh->SetCollisionEnabled(bCollision ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 	Tile.Mesh->BodyInstance.SetPhysMaterialOverride(ContactMaterials::PhysicalFor(Dominant));
 	if (UMaterialInterface* M = ContactMaterials::Terrain()) { Tile.Mesh->SetMaterial(0, M); }
+
+	// Visible river water surface mesh (non-colliding, translucent) for any tile intersecting a named or procedural river.
+	bool bHasWater = false;
+	if (Lod <= 3 && GetNetMode() != NM_DedicatedServer)
+	{
+		TArray<FVector> WV; TArray<FVector> WNr; TArray<FVector2D> WUV; TArray<FLinearColor> WCol; TArray<int32> WTri; TArray<FProcMeshTangent> WTan;
+		TArray<double> WZ;
+		TArray<uint8> WFlag;
+		WZ.SetNumUninitialized(Row * Row);
+		WFlag.SetNumZeroed(Row * Row);
+		for (int32 j = 0; j <= N; ++j)
+		{
+			for (int32 i = 0; i <= N; ++i)
+			{
+				const int32 Idx = j * Row + i;
+				const double X = OX + i * Step, Y = OY + j * Step;
+				double Z = 0.0;
+				if (ContactTerrain::WaterLevelAt(Seed, X, Y, V[Idx].Z, Z))
+				{
+					WZ[Idx] = Z;
+					WFlag[Idx] = (Z > V[Idx].Z - 2.0) ? 2 : 1;
+				}
+				else
+				{
+					WZ[Idx] = V[Idx].Z - 200.0;
+				}
+			}
+		}
+		TArray<int32> Remap;
+		Remap.Init(INDEX_NONE, Row * Row);
+		auto EmitWaterVert = [&](int32 Idx, int32 i, int32 j) -> int32
+		{
+			if (Remap[Idx] != INDEX_NONE) { return Remap[Idx]; }
+			const int32 Out = WV.Num();
+			Remap[Idx] = Out;
+			WV.Add(FVector(i * Step, j * Step, WZ[Idx]));
+			WNr.Add(FVector::UpVector);
+			WUV.Add(FVector2D((OX + i * Step) / 400.0, (OY + j * Step) / 400.0));
+			const float Depth01 = static_cast<float>(FMath::Clamp((WZ[Idx] - V[Idx].Z) / 350.0, 0.0, 1.0));
+			WCol.Add(FLinearColor(Depth01, 1.f, 1.f, 1.f));
+			return Out;
+		};
+		for (int32 j = 0; j < N; ++j)
+		{
+			for (int32 i = 0; i < N; ++i)
+			{
+				const int32 A = j * Row + i, B = A + 1, C = A + Row, D = C + 1;
+				if (WFlag[A] < 2 && WFlag[B] < 2 && WFlag[C] < 2 && WFlag[D] < 2) { continue; }
+				const int32 WA = EmitWaterVert(A, i, j);
+				const int32 WB = EmitWaterVert(B, i + 1, j);
+				const int32 WC = EmitWaterVert(C, i, j + 1);
+				const int32 WD = EmitWaterVert(D, i + 1, j + 1);
+				WTri.Append({ WA, WC, WD, WA, WD, WB });
+			}
+		}
+		if (WTri.Num() > 0)
+		{
+			bHasWater = true;
+			if (!Tile.WaterMesh)
+			{
+				Tile.WaterMesh = NewObject<UProceduralMeshComponent>(this);
+				Tile.WaterMesh->bUseAsyncCooking = false;
+				Tile.WaterMesh->SetMobility(EComponentMobility::Static);
+				Tile.WaterMesh->SetupAttachment(GetRootComponent());
+				Tile.WaterMesh->SetRelativeLocation(FVector(OX, OY, 0));
+				Tile.WaterMesh->SetCastShadow(false);
+				Tile.WaterMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Tile.WaterMesh->RegisterComponent();
+			}
+			Tile.WaterMesh->ClearAllMeshSections();
+			Tile.WaterMesh->CreateMeshSection_LinearColor(0, WV, WTri, WNr, WUV, WCol, WTan, false);
+			if (UMaterialInterface* WM = ContactMaterials::ForSurface(EContactSurface::ShallowWater)) { Tile.WaterMesh->SetMaterial(0, WM); }
+		}
+	}
+	if (!bHasWater && Tile.WaterMesh)
+	{
+		Tile.WaterMesh->DestroyComponent();
+		Tile.WaterMesh = nullptr;
+	}
+
 	Tile.Lod = Lod;
 	Tile.bCollision = bCollision;
 	++BuiltTotal;
@@ -586,6 +859,7 @@ void AContactTerrainStreamer::DestroyTile(const FIntPoint& Id)
 	if (FTile* T = Tiles.Find(Id))
 	{
 		if (T->Mesh) { T->Mesh->DestroyComponent(); }
+		if (T->WaterMesh) { T->WaterMesh->DestroyComponent(); }
 		Tiles.Remove(Id);
 		++DestroyedTotal;
 	}

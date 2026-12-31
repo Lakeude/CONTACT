@@ -2,6 +2,7 @@
 
 #include "ContactFx.h"
 #include "ContactDamage.h"
+#include "ContactLog.h"
 #include "ContactWeather.h"
 #include "ContactSurface.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -18,6 +19,9 @@ namespace
 {
 	TAutoConsoleVariable<int32> CVarFxQuality(TEXT("contact.fx.quality"), 2, TEXT("Effects quality 0 (low) .. 3 (ultra): how many particles dust, smoke, fire and sparks make."), ECVF_Default);
 
+	TAutoConsoleVariable<int32> CVarTracers(TEXT("contact.tracers"), 1, TEXT("Rounds drawn in flight on this machine: 0 none, 1 the tracer rounds a weapon is loaded with, 2 every round."), ECVF_Default);
+
+	constexpr int32 kTracerPool = 64;
 	constexpr int32 kAlphaPool = 1200;
 	constexpr int32 kAddPool = 500;
 	constexpr int32 kCasingPool = 96;
@@ -30,6 +34,14 @@ namespace
 
 // -------------------------------------------------------------------------------------------------------------------- helpers
 int32 ContactFx::Quality() { return FMath::Clamp(CVarFxQuality.GetValueOnAnyThread(), 0, 3); }
+
+int32 ContactFx::TracerMode() { return FMath::Clamp(CVarTracers.GetValueOnAnyThread(), 0, 2); }
+
+FVector ContactFx::FTracer::At(float T) const
+{
+	const float X = FMath::Clamp(T, 0.f, Flight);
+	return FMath::Lerp(From, To, X / FMath::Max(Flight, 1e-4f)) + FVector(0.0, 0.0, 0.5 * 980.665 * X * (Flight - X));
+}
 
 int32 ContactFx::Scaled(int32 N)
 {
@@ -75,7 +87,7 @@ bool UContactFxSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 
 void UContactFxSubsystem::Deinitialize()
 {
-	Holder = nullptr; AlphaComp = nullptr; AdditiveComp = nullptr;
+	Holder = nullptr; AlphaComp = nullptr; AdditiveComp = nullptr; TracerComp = nullptr;
 	CasingRifleComp = nullptr; CasingPistolComp = nullptr; CasingShotgunComp = nullptr;
 	bRenderingReady = false;
 	Super::Deinitialize();
@@ -86,6 +98,7 @@ void UContactFxSubsystem::Clear()
 	for (ContactFx::FParticle& P : Alpha) { P.bAlive = false; }
 	for (ContactFx::FParticle& P : Additive) { P.bAlive = false; }
 	for (FCasing& C : Casings) { C.bAlive = false; }
+	for (ContactFx::FTracer& T : Tracers) { T.bAlive = false; }
 	AlphaLive = AdditiveLive = 0;
 }
 
@@ -109,7 +122,7 @@ void UContactFxSubsystem::EnsureRendering()
 	UWorld* World = GetWorld();
 	if (!World) { return; }
 	bRenderingReady = true;
-	Alpha.SetNum(kAlphaPool); Additive.SetNum(kAddPool); Casings.SetNum(kCasingPool);
+	Alpha.SetNum(kAlphaPool); Additive.SetNum(kAddPool); Casings.SetNum(kCasingPool); Tracers.SetNum(kTracerPool);
 
 	FActorSpawnParameters Params;
 	Params.ObjectFlags |= RF_Transient;
@@ -146,6 +159,7 @@ void UContactFxSubsystem::EnsureRendering()
 	};
 	AlphaComp = Make(TEXT("Alpha"), Plane, kAlphaPool, 4);
 	AdditiveComp = Make(TEXT("Additive"), Plane, kAddPool, 4);
+	TracerComp = Make(TEXT("Tracers"), Plane, kTracerPool * 2, 4);   // two each: the streak, and the glowing base seen from behind
 	// Imported CC0 cartridges (Flat Ammunition); cylinder fallback if the import has not been run yet.
 	UStaticMesh* RifleMesh = LoadCasingMesh(ContactFx::ECasing::Rifle);
 	UStaticMesh* PistolMesh = LoadCasingMesh(ContactFx::ECasing::Pistol);
@@ -162,12 +176,21 @@ void UContactFxSubsystem::EnsureRendering()
 	if (AlphaComp)
 	{
 		if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, kParticleMaterial, nullptr, LOAD_NoWarn)) { AlphaMaterial = UMaterialInstanceDynamic::Create(M, this); AlphaComp->SetMaterial(0, AlphaMaterial); }
-		else { AlphaComp->SetVisibility(false); }   // no material (not built on this machine): do not draw white squares
+		else
+		{
+			AlphaComp->SetVisibility(false);   // no material (not built on this machine): do not draw white squares
+			UE_LOG(LogContact, Error, TEXT("CONTACT materials gate: M_ContactParticle missing — run Tools/Editor/BuildFx.py (dust/blood mist disabled)."));
+		}
 	}
 	if (AdditiveComp)
 	{
-		if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, kParticleAddMaterial, nullptr, LOAD_NoWarn)) { AdditiveMaterial = UMaterialInstanceDynamic::Create(M, this); AdditiveComp->SetMaterial(0, AdditiveMaterial); }
-		else { AdditiveComp->SetVisibility(false); }
+		if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, kParticleAddMaterial, nullptr, LOAD_NoWarn)) { AdditiveMaterial = UMaterialInstanceDynamic::Create(M, this); AdditiveComp->SetMaterial(0, AdditiveMaterial); if (TracerComp) { TracerComp->SetMaterial(0, AdditiveMaterial); } }
+		else
+		{
+			AdditiveComp->SetVisibility(false);
+			if (TracerComp) { TracerComp->SetVisibility(false); }
+			UE_LOG(LogContact, Error, TEXT("CONTACT materials gate: M_ContactParticleAdd missing — run Tools/Editor/BuildFx.py (muzzle/sparks disabled)."));
+		}
 	}
 	auto BrassFallback = [this](UInstancedStaticMeshComponent* Comp, bool bImported)
 	{
@@ -430,9 +453,66 @@ void UContactFxSubsystem::EjectCasing(const FVector& Where, const FVector& Veloc
 	}
 }
 
+void UContactFxSubsystem::Tracer(const FVector& Muzzle, const FVector& End, float FlightS)
+{
+	if (FVector::DistSquared(Muzzle, End) < FMath::Square(800.0)) { return; }   // the compound has not lit yet that close
+	EnsureRendering();
+	if (Tracers.Num() == 0) { return; }
+	TracerCursor = (TracerCursor + 1) % Tracers.Num();
+	ContactFx::FTracer& T = Tracers[TracerCursor];
+	T = ContactFx::FTracer();
+	T.From = Muzzle; T.To = End; T.Flight = FMath::Clamp(FlightS, 0.01f, 12.f); T.bAlive = true;
+}
+
+void UContactFxSubsystem::StepTracers(float Dt, const FVector& Camera)
+{
+	constexpr float StreakSeconds = 0.018f;      // how much of the path glows behind the round: what an eye or a shutter smears
+	bool bAny = false;
+	for (ContactFx::FTracer& T : Tracers)
+	{
+		if (!T.bAlive) { continue; }
+		T.Age += Dt;
+		// A short shot can land inside one frame: it is still shown once, at the end of its flight.
+		if (T.Age >= T.Flight) { if (T.bDrawn) { T.bAlive = false; continue; } T.Age = T.Flight; }
+		T.bDrawn = true;
+		bAny = true;
+	}
+	if (!bAny && !bTracersDrawnLast) { return; }
+	bTracersDrawnLast = bAny;
+	if (!TracerComp || !TracerComp->IsRegistered()) { return; }
+
+	const FTransform Hidden(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector);
+	const float Glow[4] = { 9.f, 2.2f, 0.45f, 1.f };   // well over white: it has to read as burning against a midday sky
+	const float Streak[4] = { 5.f, 1.1f, 0.2f, 1.f };
+	TArray<FTransform> Xf;
+	Xf.Init(Hidden, Tracers.Num() * 2);
+	for (int32 i = 0; i < Tracers.Num(); ++i)
+	{
+		const ContactFx::FTracer& T = Tracers[i];
+		if (!T.bAlive) { continue; }
+		const FVector Head = T.At(T.Age), Tail = T.At(T.Age - StreakSeconds);
+		if (FVector::DistSquared(Head, T.From) < FMath::Square(600.0)) { continue; }
+		const FVector ToCam = Camera - Head;
+		// Never thinner than about a pixel and a half, or a distant tracer would flicker in and out.
+		const float Dist = static_cast<float>(ToCam.Size());
+		const float Width = FMath::Max(3.f, Dist * 0.0025f);
+		const FVector Along = Head - Tail;
+		if (Along.SizeSquared() > 1.0 && !ToCam.IsNearlyZero())
+		{
+			Xf[i * 2] = FTransform(FRotationMatrix::MakeFromXZ(Along, ToCam).ToQuat(), (Head + Tail) * 0.5, FVector(Along.Size() / 100.0, Width / 100.0, 1.0));
+		}
+		Xf[i * 2 + 1] = FTransform(FRotationMatrix::MakeFromZ(ToCam.IsNearlyZero() ? FVector::UpVector : ToCam).ToQuat(), Head, FVector(FMath::Max(7.f, Dist * 0.0075f) / 100.0));
+		TracerComp->SetCustomData(i * 2, MakeArrayView(Streak, 4), false);
+		TracerComp->SetCustomData(i * 2 + 1, MakeArrayView(Glow, 4), false);
+	}
+	TracerComp->BatchUpdateInstancesTransforms(0, Xf, true, true, true);
+}
+
 // -------------------------------------------------------------------------------------------------------------------- simulation
 void UContactFxSubsystem::Simulate(TArray<ContactFx::FParticle>& Pool, int32& Live, float Dt, const FVector& Wind)
 {
+	UWorld* World = GetWorld();
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(ContactBloodDrop), false);
 	Live = 0;
 	for (ContactFx::FParticle& P : Pool)
 	{
@@ -443,7 +523,26 @@ void UContactFxSubsystem::Simulate(TArray<ContactFx::FParticle>& Pool, int32& Li
 		const FVector Target = Wind * P.Wind;
 		P.Vel += FVector(0, 0, P.Rise) * Dt;
 		P.Vel += (Target - P.Vel) * FMath::Clamp(P.Drag * Dt, 0.f, 1.f) * (P.Rise < -100.f ? 0.1f : 1.f);   // sparks (falling hard) only feel a little drag
-		P.Pos += P.Vel * Dt;
+		const FVector Next = P.Pos + P.Vel * Dt;
+		if (P.bCollide && World)
+		{
+			FHitResult Hit;
+			if (World->LineTraceSingleByChannel(Hit, P.Pos, Next, ECC_Visibility, Q))
+			{
+				// Walls/slopes get a thin vertical trickle line; fast horizontal impacts splatter.
+				// Slow vertical drips hitting flat ground stay clean because BloodTrail draws the continuous line.
+				if (Hit.ImpactNormal.Z < 0.85f || P.Vel.SizeSquared2D() > FMath::Square(300.f))
+				{
+					if (UContactDamageSubsystem* Dmg = UContactDamageSubsystem::Get(World))
+					{
+						Dmg->BloodSmear(Hit.ImpactPoint, Hit.ImpactNormal, FMath::Clamp(P.Size0 / 4.f, 0.25f, 1.0f));
+					}
+				}
+				P.bAlive = false;
+				continue;
+			}
+		}
+		P.Pos = Next;
 		P.Roll += P.RollRate * Dt;
 	}
 }
@@ -459,11 +558,20 @@ void UContactFxSubsystem::Draw(TArray<ContactFx::FParticle>& Pool, UInstancedSta
 		if (!P.bAlive) { Transforms[i] = FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector); continue; }
 		const float T = P.Age / P.Life;
 		const float Size = FMath::Lerp(P.Size0, P.Size1, FMath::Sqrt(T));
-		const FVector ToCam = (Camera - P.Pos).GetSafeNormal();
-		const FQuat Face = FRotationMatrix::MakeFromZ(ToCam.IsNearlyZero() ? FVector::UpVector : ToCam).ToQuat() * FQuat(FVector::UpVector, FMath::DegreesToRadians(P.Roll));
+		FQuat Face;
+		if (P.bFlatOnGround)
+		{
+			const FVector N = P.FlatNormal.GetSafeNormal().IsNearlyZero() ? FVector::UpVector : P.FlatNormal.GetSafeNormal();
+			Face = FRotationMatrix::MakeFromZ(N).ToQuat() * FQuat(N, FMath::DegreesToRadians(P.Roll));
+		}
+		else
+		{
+			const FVector ToCam = (Camera - P.Pos).GetSafeNormal();
+			Face = FRotationMatrix::MakeFromZ(ToCam.IsNearlyZero() ? FVector::UpVector : ToCam).ToQuat() * FQuat(FVector::UpVector, FMath::DegreesToRadians(P.Roll));
+		}
 		Transforms[i] = FTransform(Face, P.Pos, FVector(Size / 100.f));
-		// fade in over the first tenth, out over the rest
-		const float Fade = FMath::Min(T / 0.1f, 1.f) * FMath::Pow(1.f - T, bAdditive ? 1.2f : 1.5f);
+		// Permanent ground blood: no age fade. Others fade in then out.
+		const float Fade = P.bFlatOnGround ? 1.f : (FMath::Min(T / 0.1f, 1.f) * FMath::Pow(1.f - T, bAdditive ? 1.2f : 1.5f));
 		const FLinearColor C = FMath::Lerp(P.Colour0, P.Colour1, T);
 		const float Data[4] = { C.R, C.G, C.B, P.Alpha * Fade };
 		Comp->SetCustomData(i, MakeArrayView(Data, 4), false);
@@ -601,6 +709,7 @@ void UContactFxSubsystem::Tick(float DeltaTime)
 	if (AlphaLive > 0 || BeforeA > 0) { Draw(Alpha, AlphaComp, Camera, false); }
 	if (AdditiveLive > 0 || BeforeD > 0) { Draw(Additive, AdditiveComp, Camera, true); }
 	DrawCasings();
+	StepTracers(Dt, Camera);
 }
 
 void UContactFxSubsystem::Impact(const FVector& Where, const FVector& Normal, EContactSurface Surface, float Strength)
@@ -613,4 +722,94 @@ void UContactFxSubsystem::Impact(const FVector& Where, const FVector& Normal, EC
 	if (Tint.A > 0.01f) { Dust(Where, Normal, FMath::Clamp(Strength, 0.f, 1.f) * 0.5f, Tint); }
 	if (Surface == EContactSurface::Metal) { Sparks(Where, Normal, ContactFx::Scaled(6), 500.f); }
 	if (UContactDamageSubsystem* Dmg = UContactDamageSubsystem::Get(World)) { Dmg->BulletMark(Where, Normal, Surface, Strength); }
+}
+
+void UContactFxSubsystem::BloodSpray(const FVector& Where, const FVector& Normal, float Strength)
+{
+	const float S = FMath::Clamp(Strength, 0.15f, 2.5f);
+	const FVector N = Normal.GetSafeNormal().IsNearlyZero() ? FVector::UpVector : Normal.GetSafeNormal();
+	const FLinearColor Arterial(0.55f, 0.02f, 0.04f);
+	const FLinearColor Dark(0.22f, 0.01f, 0.02f);
+	// Fine mist (stays airborne briefly).
+	for (int32 i = 0, Count = ContactFx::Scaled(FMath::RoundToInt(10.f * S) + 4); i < Count; ++i)
+	{
+		ContactFx::FParticle P;
+		const FVector Dir = (N + RandomUnit(Random) * 0.85f).GetSafeNormal();
+		P.Pos = Where + Dir * Rf(Random, 1.f, 4.f);
+		P.Vel = Dir * Rf(Random, 180.f, 520.f) * S + FVector(0, 0, Rf(Random, 40.f, 160.f));
+		P.Life = Rf(Random, 0.25f, 0.7f);
+		P.Size0 = Rf(Random, 2.5f, 5.5f); P.Size1 = Rf(Random, 10.f, 22.f) * S;
+		P.Colour0 = Arterial; P.Colour1 = Dark;
+		P.Alpha = Rf(Random, 0.55f, 0.9f); P.Drag = 3.2f; P.Rise = -220.f; P.Wind = 0.35f;
+		P.Roll = Rf(Random, 0.f, 360.f); P.RollRate = Rf(Random, -90.f, 90.f);
+		Emit(P, false);
+	}
+	// Heavy droplets with collision → ground stains.
+	for (int32 i = 0, Count = ContactFx::Scaled(FMath::RoundToInt(8.f * S) + 3); i < Count; ++i)
+	{
+		ContactFx::FParticle P;
+		const FVector Dir = (N * 0.35f + RandomUnit(Random)).GetSafeNormal();
+		P.Pos = Where + Dir * Rf(Random, 2.f, 6.f);
+		P.Vel = Dir * Rf(Random, 90.f, 340.f) * S + FVector(0, 0, Rf(Random, 20.f, 120.f));
+		P.Life = Rf(Random, 0.8f, 1.8f);
+		P.Size0 = Rf(Random, 1.8f, 3.6f); P.Size1 = Rf(Random, 3.f, 7.f);
+		P.Colour0 = Dark; P.Colour1 = FLinearColor(0.12f, 0.005f, 0.01f);
+		P.Alpha = 0.95f; P.Drag = 0.8f; P.Rise = -980.f; P.Wind = 0.1f;
+		P.bCollide = true;
+		Emit(P, false);
+	}
+}
+
+void UContactFxSubsystem::BloodDrip(const FVector& Where, float Bleed01, float Dt)
+{
+	const float B = FMath::Clamp(Bleed01, 0.f, 1.5f);
+	if (B < 0.04f || Dt <= 0.f) { return; }
+	// Distinct falling droplets so blood visibly drips and leaves a discrete trail when moving.
+	const float E = 9.5f * B * Dt * (0.4f + 0.2f * ContactFx::Quality());
+	int32 N = FMath::FloorToInt(E);
+	if (Random.FRand() < E - N) { ++N; }
+	for (int32 i = 0; i < N; ++i)
+	{
+		ContactFx::FParticle P;
+		P.Pos = Where + FVector(Rf(Random, -6.f, 6.f), Rf(Random, -6.f, 6.f), Rf(Random, -2.f, 4.f));
+		P.Vel = FVector(Rf(Random, -14.f, 14.f), Rf(Random, -14.f, 14.f), Rf(Random, -55.f, -15.f));
+		P.Life = Rf(Random, 0.9f, 1.9f);
+		P.Size0 = Rf(Random, 1.2f, 2.4f); P.Size1 = Rf(Random, 1.8f, 3.6f);
+		P.Colour0 = FLinearColor(0.38f, 0.015f, 0.025f); P.Colour1 = FLinearColor(0.16f, 0.005f, 0.01f);
+		P.Alpha = 0.94f; P.Drag = 0.45f; P.Rise = -980.f; P.Wind = 0.04f;
+		P.bCollide = true;
+		Emit(P, false);
+	}
+}
+
+void UContactFxSubsystem::BloodPoolGrow(const FVector& BodyWorld, float Bleed01, float Dt)
+{
+	const float B = FMath::Clamp(Bleed01, 0.f, 1.5f);
+	if (B < 0.02f || Dt <= 0.f) { return; }
+	// Instead of growing a large flat puddle, drip small scattered droplets/trails around the body.
+	const float Q = 0.45f + 0.2f * ContactFx::Quality();
+	const float E = 4.5f * B * Dt * Q;
+	int32 N = FMath::FloorToInt(E);
+	if (Random.FRand() < E - N) { ++N; }
+	for (int32 i = 0; i < N; ++i)
+	{
+		const FVector Offset(Rf(Random, -18.f, 18.f), Rf(Random, -18.f, 18.f), Rf(Random, 4.f, 14.f));
+		ContactFx::FParticle P;
+		P.Pos = BodyWorld + Offset;
+		P.Vel = FVector(Rf(Random, -10.f, 10.f), Rf(Random, -10.f, 10.f), Rf(Random, -45.f, -12.f));
+		P.Life = Rf(Random, 0.6f, 1.4f);
+		P.Size0 = Rf(Random, 1.1f, 2.2f); P.Size1 = Rf(Random, 1.6f, 3.2f);
+		P.Colour0 = FLinearColor(0.34f, 0.012f, 0.02f); P.Colour1 = FLinearColor(0.13f, 0.004f, 0.008f);
+		P.Alpha = 0.94f; P.Drag = 0.5f; P.Rise = -980.f; P.Wind = 0.02f;
+		P.bCollide = true;
+		Emit(P, false);
+	}
+}
+
+void UContactFxSubsystem::BloodGroundSplat(const FVector& Where, const FVector& Normal, float SizeCm)
+{
+	// No particle planes — they rendered as green-outlined boxes. Puddles live in ContactDamage as solid red meshes.
+	(void)Where;
+	(void)Normal;
+	(void)SizeCm;
 }

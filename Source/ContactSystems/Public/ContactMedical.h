@@ -122,11 +122,15 @@ public:
 
 	UPROPERTY(ReplicatedUsing = OnRep_Summary) uint8 RepBloodQ = 255;
 	UPROPERTY(ReplicatedUsing = OnRep_Summary) uint8 RepFlags = 1; // bit0 conscious, bit1 dead
+	/** Bleed rate for FX on every machine: ml/s * 4, clamped 0..255. Full wound list stays server-only. */
+	UPROPERTY(ReplicatedUsing = OnRep_Summary) uint8 RepBleedQ = 0;
 
 	/** Dead, as seen on this machine: the server's model, or the replicated summary on a client. */
 	bool IsDeadAnywhere() const { return Model.IsDead() || (RepFlags & 2) != 0; }
 	/** Alive but out cold (the server's model, or the replicated summary on a client). */
 	bool IsUnconsciousAnywhere() const { return !IsDeadAnywhere() && (!Model.IsConscious() || (RepFlags & 1) == 0); }
+	/** 0..~1.5 bleed intensity for drip/puddle FX (authority uses the model; remotes use RepBleedQ). */
+	float GetBleed01Anywhere() const;
 
 	/** The last round that hit this person (where, which way, how much energy): what a body that dies does with it as it falls. Replicated, cosmetic. */
 	UPROPERTY(Replicated) FVector_NetQuantize RepLastHitLocation = FVector::ZeroVector;

@@ -16,11 +16,6 @@ void UContactChestCameraComponent::BeginPlay()
 {
 	Super::BeginPlay();
 	ApplySettings(Settings);
-	// Clip geometry that would otherwise sit inside the lens (own sleeve interiors).
-	if (IConsoleVariable* Near = IConsoleManager::Get().FindConsoleVariable(TEXT("r.SetNearClipPlane")))
-	{
-		Near->Set(14.f, ECVF_SetByCode);
-	}
 }
 
 void UContactChestCameraComponent::ApplySettings(const FContactChestCameraSettings& NewSettings)

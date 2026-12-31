@@ -1,13 +1,18 @@
-﻿// CONTACT - CoreGame / PlayerController
+// CONTACT - CoreGame / PlayerController
 
 #include "ContactPlayerController.h"
 #include "ContactCharacter.h"
 #include "ContactSoldier.h"
+#include "ContactSoldierBody.h"
+#include "ContactAnimInstance.h"
 #include "ContactVehicle.h"
+#include "ContactInteractiveDoor.h"
+#include "ContactTrainingRange.h"
 #include "ContactLog.h"
 #include "ContactRadio.h"
 #include "ContactVoice.h"
 #include "ContactMenu.h"
+#include "ContactGameMode.h"
 #include "ContactGameState.h"
 #include "ContactFactions.h"
 #include "ContactUserSettings.h"
@@ -30,12 +35,19 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
+#if WITH_EDITOR
+#include "AssetCompilingManager.h"
+#endif
 #include "Misc/CommandLine.h"
+#include "ProceduralMeshComponent.h"
 #include "Misc/Parse.h"
 #include "TimerManager.h"
 #include "UnrealClient.h"
 #include "ContactModelProp.h"
 #include "ContactRoles.h"
+#include "Components/PointLightComponent.h"
+#include "ContactProcBuilding.h"
+#include "ContactDestruction.h"
 #include "ContactCarry.h"
 #include "ContactTreat.h"
 #include "ContactBuild.h"
@@ -124,6 +136,43 @@ void AContactPlayerController::ServerLeaveSquad_Implementation()
 
 void AContactPlayerController::ClientDeployMessage_Implementation(const FString& Text) { LastDeployMessage = Text; }
 
+void AContactPlayerController::ServerVoteMap_Implementation(FName MapId)
+{
+	if (AContactGameState* GS = GetWorld() ? GetWorld()->GetGameState<AContactGameState>() : nullptr)
+	{
+		const int32 Key = PlayerState ? PlayerState->GetPlayerId() : GetUniqueID();
+		if (GS->CastMapVote(Key, MapId))
+		{
+			if (AContactGameMode* GM = GetWorld()->GetAuthGameMode<AContactGameMode>())
+			{
+				GM->AccelerateMapVoteForMajority();
+			}
+		}
+	}
+}
+
+void AContactPlayerController::PollMatchEntryUi()
+{
+	if (!IsLocalController()) { return; }
+	const AContactGameState* GS = GetWorld() ? GetWorld()->GetGameState<AContactGameState>() : nullptr;
+	if (!GS) { return; }
+	if (GS->bMapVoteActive)
+	{
+		if (!bOpenedMapVote && !ContactUI::IsMapVoteOpen())
+		{
+			bOpenedMapVote = true;
+			ContactUI::ShowMapVote(this);
+		}
+		return;
+	}
+	if (ContactUI::IsMapVoteOpen()) { ContactUI::CloseMapVote(this); }
+	if (GS->bDeployReady && !bOpenedMatchDeploy && !ContactUI::IsDeployOpen())
+	{
+		bOpenedMatchDeploy = true;
+		ContactUI::ToggleDeploy(this);
+	}
+}
+
 bool AContactPlayerController::BindsKey(const FKey& Key)
 {
 	EnsureInputObjects();
@@ -169,7 +218,12 @@ void AContactPlayerController::EnsureInputObjects()
 	WeaponPrimaryAction = MakeAction(TEXT("IA_WeaponPrimary"), EInputActionValueType::Boolean);
 	WeaponSidearmAction = MakeAction(TEXT("IA_WeaponSidearm"), EInputActionValueType::Boolean);
 	WeaponNextAction = MakeAction(TEXT("IA_WeaponNext"), EInputActionValueType::Boolean);
+	ThrowGrenadeAction = MakeAction(TEXT("IA_ThrowGrenade"), EInputActionValueType::Boolean);
+	CycleGrenadeAction = MakeAction(TEXT("IA_CycleGrenade"), EInputActionValueType::Boolean);
 	InspectAction = MakeAction(TEXT("IA_Inspect"), EInputActionValueType::Boolean);
+	SightsUpAction = MakeAction(TEXT("IA_SightsUp"), EInputActionValueType::Boolean);
+	SightsDownAction = MakeAction(TEXT("IA_SightsDown"), EInputActionValueType::Boolean);
+	BipodAction = MakeAction(TEXT("IA_Bipod"), EInputActionValueType::Boolean);
 	AimAction = MakeAction(TEXT("IA_Aim"), EInputActionValueType::Boolean);
 	TalkAction = MakeAction(TEXT("IA_Talk"), EInputActionValueType::Boolean);
 	VoiceAction = MakeAction(TEXT("IA_Voice"), EInputActionValueType::Boolean);
@@ -247,7 +301,12 @@ void AContactPlayerController::ApplyKeyBindings()
 	Mapping->MapKey(WeaponPrimaryAction, BoundKey(TEXT("WeaponPrimary")));
 	Mapping->MapKey(WeaponSidearmAction, BoundKey(TEXT("WeaponSidearm")));
 	Mapping->MapKey(WeaponNextAction, BoundKey(TEXT("WeaponNext")));
+	Mapping->MapKey(ThrowGrenadeAction, BoundKey(TEXT("ThrowGrenade")));
+	Mapping->MapKey(CycleGrenadeAction, BoundKey(TEXT("CycleGrenade")));
 	Mapping->MapKey(InspectAction, BoundKey(TEXT("Inspect")));
+	Mapping->MapKey(SightsUpAction, BoundKey(TEXT("SightsUp")));
+	Mapping->MapKey(SightsDownAction, BoundKey(TEXT("SightsDown")));
+	Mapping->MapKey(BipodAction, BoundKey(TEXT("Bipod")));
 	Mapping->MapKey(AimAction, BoundKey(TEXT("Aim")));
 	Mapping->MapKey(TalkAction, BoundKey(TEXT("Talk")));
 	Mapping->MapKey(VoiceAction, BoundKey(TEXT("Voice")));
@@ -339,8 +398,13 @@ void AContactPlayerController::SetupInputComponent()
 		EIC->BindAction(WeaponPrimaryAction, ETriggerEvent::Started, this, &AContactPlayerController::OnWeaponPrimary);
 		EIC->BindAction(WeaponSidearmAction, ETriggerEvent::Started, this, &AContactPlayerController::OnWeaponSidearm);
 		EIC->BindAction(WeaponNextAction, ETriggerEvent::Started, this, &AContactPlayerController::OnWeaponNext);
+		EIC->BindAction(ThrowGrenadeAction, ETriggerEvent::Started, this, &AContactPlayerController::OnThrowGrenade);
+		EIC->BindAction(CycleGrenadeAction, ETriggerEvent::Started, this, &AContactPlayerController::OnCycleGrenade);
 		EIC->BindAction(ReloadAction, ETriggerEvent::Started, this, &AContactPlayerController::OnReload);
 		EIC->BindAction(InspectAction, ETriggerEvent::Started, this, &AContactPlayerController::OnInspect);
+		EIC->BindAction(SightsUpAction, ETriggerEvent::Started, this, &AContactPlayerController::OnSightsUp);
+		EIC->BindAction(SightsDownAction, ETriggerEvent::Started, this, &AContactPlayerController::OnSightsDown);
+		EIC->BindAction(BipodAction, ETriggerEvent::Started, this, &AContactPlayerController::OnBipod);
 		EIC->BindAction(TalkAction, ETriggerEvent::Started, this, &AContactPlayerController::OnTalkStarted);
 		EIC->BindAction(TalkAction, ETriggerEvent::Completed, this, &AContactPlayerController::OnTalkCompleted);
 		EIC->BindAction(VoiceAction, ETriggerEvent::Started, this, &AContactPlayerController::OnVoiceStarted);
@@ -372,6 +436,7 @@ void AContactPlayerController::BeginPlay()
 	SetupScriptedCaptureFromCommandLine();
 	StartRecordingFromCommandLine();
 	EnterVehicleFromCommandLine();
+	BreachHouseFromCommandLine();
 	// Development: -ContactVoiceTone=<Hz> [-ContactVoiceDelay=<s>] [-ContactVoiceRadio] sends a tone in place of the microphone.
 	float ToneHz = 0.f;
 	if (IsLocalController() && Voice && FParse::Value(FCommandLine::Get(), TEXT("-ContactVoiceTone="), ToneHz) && ToneHz > 20.f)
@@ -434,6 +499,12 @@ void AContactPlayerController::SetupScriptedCaptureFromCommandLine()
 			CVar->Set(Chase);
 		}
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("ContactAim")))
+	{
+		// Keep the sights up for the capture. A single pulse can fire before the pawn is possessed.
+		FTimerHandle AimHold;
+		GetWorldTimerManager().SetTimer(AimHold, FTimerDelegate::CreateWeakLambda(this, [this]() { OnAimStarted(); }), 0.25f, true);
+	}
 	FString WeaponName;
 	if (FParse::Value(FCommandLine::Get(), TEXT("-ContactWeapon="), WeaponName))
 	{
@@ -443,12 +514,30 @@ void AContactPlayerController::SetupScriptedCaptureFromCommandLine()
 		{
 			EContactWeapon K = EContactWeapon::Carbine;
 			if (WeaponName == TEXT("marksman")) { K = EContactWeapon::Marksman; } else if (WeaponName == TEXT("pistol")) { K = EContactWeapon::Pistol; } else if (WeaponName == TEXT("shotgun")) { K = EContactWeapon::Shotgun; }
+			else if (WeaponName == TEXT("rpg")) { K = EContactWeapon::Rpg; }
+			else if (WeaponName == TEXT("launcher")) { K = EContactWeapon::GrenadeLauncher; }
+			else if (WeaponName.IsNumeric()) { K = ContactWeapons::Sanitise(FCString::Atoi(*WeaponName)); }
 			if (AContactSoldier* S = Cast<AContactSoldier>(GetPawn()))
 			{
 				const bool bOk = S->Weapon && S->Weapon->SelectWeapon(K, GetWorld()->GetTimeSeconds());
 				UE_LOG(LogTemp, Display, TEXT("CONTACT: -ContactWeapon=%s -> %s (carried: %d)"), *WeaponName, bOk ? TEXT("in hand") : TEXT("refused"), S->Weapon && S->Weapon->Carries(K) ? 1 : 0);
 			}
 		}), 1.0f, false);
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("ContactBipod")))
+	{
+		// Development: put the bipod down once the soldier has settled (use with -ContactShotStance=2 or 3).
+		FTimerHandle H;
+		GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			if (AContactSoldier* S = Cast<AContactSoldier>(GetPawn()))
+			{
+				FString Why;
+				const bool bCan = S->CanRestBipod(&Why);
+				S->ToggleBipod();
+				UE_LOG(LogTemp, Display, TEXT("CONTACT: -ContactBipod -> %s %s"), bCan ? TEXT("down") : TEXT("refused:"), *Why);
+			}
+		}), 7.0f, false);
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("ContactOpenLoadout")))
 	{
@@ -505,6 +594,45 @@ void AContactPlayerController::SetupScriptedCaptureFromCommandLine()
 			}), 1.5f, false);
 		}
 	}
+	FString Then;
+	if (FParse::Value(FCommandLine::Get(), TEXT("-ContactShotThen="), Then, false))
+	{
+		// x,y,z,yaw,seconds: move to a second spot later on (how the camera reacts to a sudden change of light).
+		TArray<FString> Parts; Then.ParseIntoArray(Parts, TEXT(","));
+		if (Parts.Num() >= 5)
+		{
+			const FVector Where(FCString::Atof(*Parts[0]), FCString::Atof(*Parts[1]), FCString::Atof(*Parts[2]));
+			const float Yaw = FCString::Atof(*Parts[3]);
+			FTimerHandle H;
+			GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, Where, Yaw]()
+			{
+				if (APawn* P = GetPawn()) { P->SetActorLocationAndRotation(Where, FRotator(0.f, Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics); SetControlRotation(FRotator(0.f, Yaw, 0.f)); }
+			}), FMath::Max(2.f, FCString::Atof(*Parts[4])), false);
+		}
+	}
+	float TurnRate = 0.f;
+	if (FParse::Value(FCommandLine::Get(), TEXT("-ContactShotTurn="), TurnRate) && TurnRate != 0.f)
+	{
+		// Keep turning at this many degrees a second (rolling shutter and motion blur captures).
+		FTimerHandle H;
+		GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, TurnRate, Last = GetWorld()->GetTimeSeconds()]() mutable
+		{
+			const double Now = GetWorld()->GetTimeSeconds();
+			FRotator R = GetControlRotation(); R.Yaw += TurnRate * (Now - Last); SetControlRotation(R);
+			Last = Now;
+		}), 0.001f, FTimerManagerTimerParameters{ .bLoop = true, .bMaxOncePerFrame = true, .FirstDelay = 2.f });
+	}
+	float HitAt = 0.f;
+	if (FParse::Value(FCommandLine::Get(), TEXT("-ContactShotHit="), HitAt) && HitAt > 0.f)
+	{
+		// A survivable round from the front after this many seconds: how the player staggers (use with -ContactChase).
+		FTimerHandle H;
+		GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			UContactMedicalComponent* Med = GetPawn() ? GetPawn()->FindComponentByClass<UContactMedicalComponent>() : nullptr;
+			if (Med) { Med->ApplyProjectileHit(GetPawn()->GetActorLocation() + FVector(0.0, 0.0, 25.0), -GetPawn()->GetActorForwardVector(), 900.f); }
+		}), HitAt, false);
+	}
 	float LookPitch = 0.f;
 	if (FParse::Value(FCommandLine::Get(), TEXT("-ContactShotPitch="), LookPitch))
 	{
@@ -528,7 +656,7 @@ void AContactPlayerController::SetupScriptedCaptureFromCommandLine()
 			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 			const FVector Loc = P->GetActorLocation() + P->GetActorForwardVector() * DummyDistance;
 			GetWorld()->SpawnActor<AContactCharacter>(Loc, FRotator(0.f, P->GetActorRotation().Yaw + 180.f, 0.f), Params);
-		}), 1.0f, false);
+		}), 1.8f, false);   // after -ContactShotAt has moved the player. Its torso aims along world yaw 0, so look along yaw 180 to see its face
 	}
 	FString ModelList;
 	if (FParse::Value(FCommandLine::Get(), TEXT("-ContactModels="), ModelList, false))
@@ -567,6 +695,72 @@ void AContactPlayerController::SetupScriptedCaptureFromCommandLine()
 	float Delay = 8.f;
 	FParse::Value(FCommandLine::Get(), TEXT("-ContactShotDelay="), Delay);
 	ScriptedShotPath = ShotPath;
+	FString Tour;
+	if (FParse::Value(FCommandLine::Get(), TEXT("-ContactWeaponTour="), Tour, false))
+	{
+		// Development: every weapon in one launch. -ContactWeaponTour=all (or 0,2,14) with -ContactTourViews=9,9a,12 (a chase view; "a" is aimed).
+		// Images are written beside the -ContactShot file as w<id>_<view>.png.
+		struct FStop { int32 Kind; int32 View; bool bAim; };
+		TSharedRef<TArray<FStop>> Stops = MakeShared<TArray<FStop>>();
+		FString Views = TEXT("9,9a"); FParse::Value(FCommandLine::Get(), TEXT("-ContactTourViews="), Views, false);
+		TArray<FString> Ks, Vs; Tour.ParseIntoArray(Ks, TEXT(",")); Views.ParseIntoArray(Vs, TEXT(","));
+		if (Tour == TEXT("all")) { Ks.Reset(); for (int32 K = 0; K < static_cast<int32>(EContactWeapon::Count); ++K) { Ks.Add(FString::FromInt(K)); } }
+		for (const FString& K : Ks) { for (const FString& V : Vs) { Stops->Add({ FCString::Atoi(*K), FCString::Atoi(*V), V.EndsWith(TEXT("a")) }); } }
+		TSharedRef<int32> Step = MakeShared<int32>(0);
+		const FString Folder = FPaths::GetPath(ShotPath);
+		FTimerHandle H;
+		GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, Stops, Step, Folder]()
+		{
+			// Each stop takes three beats: set it up, let it settle, take it.
+			const int32 At = *Step / 3, Beat = *Step % 3;
+#if WITH_EDITOR
+			// An uncooked launch builds textures and shaders as they are first seen, and draws plain stand-ins until then.
+			if (Beat == 2 && FAssetCompilingManager::Get().GetNumRemainingAssets() > 0) { return; }
+#endif
+			++*Step;
+			AContactSoldier* S = Cast<AContactSoldier>(GetPawn());
+			if (!Stops->IsValidIndex(At) || !S || !S->Weapon) { FPlatformMisc::RequestExit(false); return; }
+			if (At == 0 && Beat == 0)
+			{
+				// Open ground, so nothing stands between the soldier and the camera.
+				const FVector Here = S->GetActorLocation();
+				bool bMoved = false;
+				for (int32 Ring = 0; Ring < 12 && !bMoved; ++Ring)
+				{
+					for (int32 Spoke = 0; Spoke < 12 && !bMoved; ++Spoke)
+					{
+						const FVector Try = Here + FRotator(0.f, Spoke * 30.f, 0.f).Vector() * (Ring * 300.f);
+						FHitResult Ground;
+						FCollisionQueryParams Q(SCENE_QUERY_STAT(ContactTour), false, S);
+						if (!GetWorld()->LineTraceSingleByChannel(Ground, Try + FVector(0, 0, 300.f), Try - FVector(0, 0, 600.f), ECC_Visibility, Q) || Ground.ImpactNormal.Z < 0.97f) { continue; }
+						// By what is drawn, not by what collides: a truck's body need not block anything to be in the way of the camera.
+						const FBox Clear = FBox::BuildAABB(Ground.ImpactPoint + FVector(0, 0, 160.f), FVector(330.f, 330.f, 120.f));
+						bool bBlocked = false;
+						for (TObjectIterator<UStaticMeshComponent> It; It && !bBlocked; ++It)
+						{
+							bBlocked = It->GetWorld() == GetWorld() && It->IsVisible() && It->GetOwner() != S && It->Bounds.SphereRadius < 3000.f && It->Bounds.GetBox().Intersect(Clear);
+						}
+						if (bBlocked) { continue; }
+						bMoved = S->SetActorLocation(Ground.ImpactPoint + FVector(0, 0, S->GetSimpleCollisionHalfHeight() + 3.f), false, nullptr, ETeleportType::TeleportPhysics);
+					}
+				}
+			}
+			const FStop& Stop = (*Stops)[At];
+			const EContactWeapon Kind = static_cast<EContactWeapon>(Stop.Kind);
+			if (Beat == 0)
+			{
+				if (S->Weapon->GetActiveKind() != Kind) { S->Weapon->SetCarried({ UContactWeaponComponent::FKitEntry{ Kind, 4 } }); }
+				if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(TEXT("contact.chase"))) { CVar->Set(Stop.View); }
+			}
+			if (Stop.bAim) { OnAimStarted(); } else { OnAimCompleted(); }
+			if (Beat == 2)
+			{
+				UE_LOG(LogTemp, Display, TEXT("CONTACT tour w%d view %d aim %d model %s"), Stop.Kind, Stop.View, Stop.bAim ? 1 : 0, ContactWeapons::ModelSlug(Kind));
+				FScreenshotRequest::RequestScreenshot(Folder / FString::Printf(TEXT("w%02d_%d%s.png"), Stop.Kind, Stop.View, Stop.bAim ? TEXT("a") : TEXT("")), false, false);
+			}
+		}), 0.6f, true, 6.f);
+		return;
+	}
 	ScriptedStartFrame = GFrameCounter;
 	ScriptedStartTime = FPlatformTime::Seconds();
 	int32 Stance = 0;
@@ -598,7 +792,7 @@ void AContactPlayerController::SetupScriptedCaptureFromCommandLine()
 		float FireEvery = 0.7f;
 		FParse::Value(FCommandLine::Get(), TEXT("ContactFireEvery="), FireEvery);   // development: a short interval holds the trigger down
 		FTimerHandle H;
-		GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this]() { OnFire(); }), FMath::Max(0.02f, FireEvery), true, 3.f);
+		GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this]() { if (ContactUI::IsDeployOpen()) { ContactUI::CloseDeploy(this); } OnFire(); }), FMath::Max(0.02f, FireEvery), true, 3.f);
 	}
 	if (ScriptedMoveUntil > 0.f)
 	{
@@ -623,6 +817,70 @@ void AContactPlayerController::TakeScriptedShot()
 {
 	FScreenshotRequest::RequestScreenshot(ScriptedShotPath, FParse::Param(FCommandLine::Get(), TEXT("ContactOpenPause")) || FParse::Param(FCommandLine::Get(), TEXT("ContactOpenLoadout")) || FParse::Param(FCommandLine::Get(), TEXT("ContactShowUI")), false);   // the pause and loadout overlays are UI: include them only when asked
 	UE_LOG(LogTemp, Display, TEXT("CONTACT: requested screenshot %s"), *ScriptedShotPath);
+	if (FParse::Param(FCommandLine::Get(), TEXT("ContactShotFire")))
+	{
+		const AContactSoldier* S = Cast<AContactSoldier>(GetPawn());
+		const UContactFxSubsystem* Fx = UContactFxSubsystem::Get(GetWorld());
+		UE_LOG(LogTemp, Display, TEXT("CONTACT: at the shot: %d rounds fired, %d tracers in flight, may fire %d, deploy screen %d"),
+			S && S->Weapon ? S->Weapon->GetShotsFired() : -1, Fx ? Fx->NumTracers() : -1, S && S->CanUseWeapon() ? 1 : 0, ContactUI::IsDeployOpen() ? 1 : 0);
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("ContactAim")) && PlayerCameraManager)
+	{
+		FVector ViewLoc = FVector::ZeroVector;
+		FRotator ViewRot = FRotator::ZeroRotator;
+		PlayerCameraManager->GetCameraViewPoint(ViewLoc, ViewRot);
+		const AContactCharacter* Body = Cast<AContactCharacter>(GetPawn());
+		UE_LOG(LogTemp, Display, TEXT("CONTACT shot view %s fwd %s aim %.2f rifle %s"),
+			*ViewLoc.ToCompactString(), *ViewRot.Vector().ToCompactString(),
+			Body ? Body->GetAimBrace() : -1.f,
+			Body ? *Body->HeldItemWorld.GetLocation().ToCompactString() : TEXT("none"));
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("ContactLogPose")))
+	{
+		if (const AContactSoldier* S = Cast<AContactSoldier>(GetPawn()))
+		{
+			auto W = [](USkeletalMeshComponent* Mesh, const TCHAR* Name) -> FVector
+			{
+				return Mesh ? Mesh->GetBoneLocation(Name, EBoneSpaces::WorldSpace) : FVector::ZeroVector;
+			};
+			USkeletalMeshComponent* Body = S->SoldierBody;
+			USkeletalMeshComponent* Drv = S->GetMesh();
+			const FVector Head = W(Body, TEXT("Head"));
+			const FVector Front = W(Body, TEXT("headfront"));
+			const FVector Neck = W(Body, TEXT("neck"));
+			const FVector Chest = W(Body, TEXT("Spine"));
+			const FVector LSh = W(Body, TEXT("LeftShoulder"));
+			const FVector RSh = W(Body, TEXT("RightShoulder"));
+			FVector Across = LSh - RSh; Across.Z = 0.f;
+			const FVector ChestFwd = FVector::CrossProduct(FVector::UpVector, Across).GetSafeNormal();
+			const FVector HeadFwd = (Front - Head).GetSafeNormal();
+			const float HeadYaw = FMath::RadiansToDegrees(FMath::Atan2(HeadFwd.Y, HeadFwd.X));
+			const float ChestYaw = FMath::RadiansToDegrees(FMath::Atan2(ChestFwd.Y, ChestFwd.X));
+			const float ActorYaw = S->GetActorRotation().Yaw;
+			UE_LOG(LogTemp, Display, TEXT("CONTACT pose actor yaw %.1f head yaw %.1f chest yaw %.1f head-chest %.1f aim %.2f"),
+				ActorYaw, HeadYaw, ChestYaw, FMath::FindDeltaAngleDegrees(ChestYaw, HeadYaw), S->GetAimBrace());
+			UE_LOG(LogTemp, Display, TEXT("CONTACT pose sol head %s neck %s chest %s Lsh %s Rsh %s Larm %s Rarm %s Lhand %s Rhand %s"),
+				*Head.ToCompactString(), *Neck.ToCompactString(), *Chest.ToCompactString(),
+				*LSh.ToCompactString(), *RSh.ToCompactString(),
+				*W(Body, TEXT("LeftArm")).ToCompactString(), *W(Body, TEXT("RightArm")).ToCompactString(),
+				*W(Body, TEXT("LeftHand")).ToCompactString(), *W(Body, TEXT("RightHand")).ToCompactString());
+			const FVector NeckUp = (Head - Neck).GetSafeNormal();
+			UE_LOG(LogTemp, Display, TEXT("CONTACT pose elbows L %s R %s neck lean %.1f reach L %.1f R %.1f"),
+				*W(Body, TEXT("LeftForeArm")).ToCompactString(), *W(Body, TEXT("RightForeArm")).ToCompactString(),
+				FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(NeckUp.Z, -1.f, 1.f))),
+				FVector::Dist(W(Body, TEXT("LeftArm")), W(Body, TEXT("LeftHand"))),
+				FVector::Dist(W(Body, TEXT("RightArm")), W(Body, TEXT("RightHand"))));
+			UE_LOG(LogTemp, Display, TEXT("CONTACT pose drv head %s neck1 %s neck2 %s spine5 %s clavL %s clavR %s armL %s armR %s"),
+				*W(Drv, TEXT("head")).ToCompactString(), *W(Drv, TEXT("neck_01")).ToCompactString(), *W(Drv, TEXT("neck_02")).ToCompactString(),
+				*W(Drv, TEXT("spine_05")).ToCompactString(), *W(Drv, TEXT("clavicle_l")).ToCompactString(), *W(Drv, TEXT("clavicle_r")).ToCompactString(),
+				*W(Drv, TEXT("upperarm_l")).ToCompactString(), *W(Drv, TEXT("upperarm_r")).ToCompactString());
+			if (const UContactAnimInstance* Anim = Drv ? Cast<UContactAnimInstance>(Drv->GetAnimInstance()) : nullptr)
+			{
+				UE_LOG(LogTemp, Display, TEXT("CONTACT pose inputs twist %.1f headrel %.1f pitch %.1f brace %.2f"),
+					Anim->Inputs.TorsoTwistDeg, Anim->Inputs.HeadYawRelDeg, Anim->Inputs.HeadPitchDeg, Anim->Inputs.AimBrace);
+			}
+		}
+	}
 	{
 		const uint64 Frames = GFrameCounter - ScriptedStartFrame;
 		const double Secs = FPlatformTime::Seconds() - ScriptedStartTime;
@@ -913,11 +1171,35 @@ void AContactPlayerController::OnClimbReleased()
 
 void AContactPlayerController::OnFire()
 {
-	if (ContactUI::IsMapOpen() || ContactUI::IsDeployOpen() || ContactUI::IsPauseOpen()) { return; }
+	if (FParse::Param(FCommandLine::Get(), TEXT("ContactBreachShots")))
+	{
+		if (ContactUI::IsDeployOpen()) { ContactUI::CloseDeploy(this); }
+		if (ContactUI::IsPauseOpen()) { ContactUI::ClosePause(this); }
+		if (ContactUI::IsMapOpen()) { ContactUI::CloseMap(this); }
+		if (ContactUI::IsMapVoteOpen()) { ContactUI::CloseMapVote(this); }
+	}
+	if (ContactUI::IsMapOpen() || ContactUI::IsDeployOpen() || ContactUI::IsPauseOpen())
+	{
+		if (FParse::Param(FCommandLine::Get(), TEXT("ContactBreachShots")))
+		{
+			UE_LOG(LogContact, Display, TEXT("CONTACT breach fire blocked ui map %d deploy %d pause %d"),
+				ContactUI::IsMapOpen() ? 1 : 0, ContactUI::IsDeployOpen() ? 1 : 0, ContactUI::IsPauseOpen() ? 1 : 0);
+		}
+		return;
+	}
 	if (AContactSoldier* S = Cast<AContactSoldier>(GetPawn()))
 	{
 		if (S->Build && S->Build->bBuilding) { S->Build->RequestPlace(); return; }
+		if (FParse::Param(FCommandLine::Get(), TEXT("ContactBreachShots")))
+		{
+			UE_LOG(LogContact, Display, TEXT("CONTACT breach fire can %d weapon %d"), S->CanUseWeapon() ? 1 : 0, S->Weapon ? 1 : 0);
+		}
 		if (S->CanUseWeapon()) { S->Weapon->PullTrigger(); }
+	}
+	else if (AContactVehicle* Driven = Cast<AContactVehicle>(GetPawn())) { Driven->RequestFireGun(); }
+	else if (FParse::Param(FCommandLine::Get(), TEXT("ContactBreachShots")))
+	{
+		UE_LOG(LogContact, Display, TEXT("CONTACT breach fire pawn %s"), *GetNameSafe(GetPawn()));
 	}
 }
 
@@ -942,10 +1224,15 @@ void AContactPlayerController::OnWeaponPrimary()
 	// Prefer the long gun currently carried (MWP roles no longer use legacy Carbine/Marksman enums).
 	for (int32 i = 0; i < static_cast<int32>(EContactWeapon::Count); ++i)
 	{
-		const EContactWeapon K = static_cast<EContactWeapon>(i);
-		if (ContactWeapons::IsRifleFamily(K) && S->Weapon->Carries(K)) { TakeOut(S, K); return; }
+		EContactWeapon K = static_cast<EContactWeapon>(i);
+		if (!ContactWeapons::IsRifleFamily(K) || !S->Weapon->Carries(K)) { continue; }
+		// Pressed again with that gun already in hand, somebody who also carries a grenade launcher takes that out instead.
+		if (K == S->Weapon->GetActiveKind() && S->Weapon->Carries(EContactWeapon::GrenadeLauncher)) { K = EContactWeapon::GrenadeLauncher; }
+		TakeOut(S, K);
+		return;
 	}
 	if (S->Weapon->Carries(EContactWeapon::Shotgun)) { TakeOut(S, EContactWeapon::Shotgun); return; }
+	if (S->Weapon->Carries(EContactWeapon::GrenadeLauncher)) { TakeOut(S, EContactWeapon::GrenadeLauncher); return; }
 	if (S->Weapon->Carries(EContactWeapon::Rpg)) { TakeOut(S, EContactWeapon::Rpg); }
 }
 
@@ -963,6 +1250,16 @@ void AContactPlayerController::OnWeaponSidearm()
 void AContactPlayerController::OnWeaponNext()
 {
 	if (AContactSoldier* S = Cast<AContactSoldier>(GetPawn())) { if (S->Weapon) { TakeOut(S, S->Weapon->NextCarried()); } }
+}
+
+void AContactPlayerController::OnThrowGrenade()
+{
+	if (AContactSoldier* S = Cast<AContactSoldier>(GetPawn())) { S->ThrowGrenade(); }
+}
+
+void AContactPlayerController::OnCycleGrenade()
+{
+	if (AContactSoldier* S = Cast<AContactSoldier>(GetPawn())) { S->CycleGrenade(); }
 }
 
 void AContactPlayerController::EndPlay(const EEndPlayReason::Type Reason)
@@ -994,6 +1291,21 @@ void AContactPlayerController::OnAimStarted()
 void AContactPlayerController::OnAimCompleted()
 {
 	if (AContactSoldier* S = Cast<AContactSoldier>(GetPawn())) { S->SetAiming(false); }
+}
+
+void AContactPlayerController::OnSightsUp()
+{
+	if (AContactSoldier* S = Cast<AContactSoldier>(GetPawn())) { if (S->Weapon) { S->Weapon->StepZero(1); } }
+}
+
+void AContactPlayerController::OnSightsDown()
+{
+	if (AContactSoldier* S = Cast<AContactSoldier>(GetPawn())) { if (S->Weapon) { S->Weapon->StepZero(-1); } }
+}
+
+void AContactPlayerController::OnBipod()
+{
+	if (AContactSoldier* S = Cast<AContactSoldier>(GetPawn())) { S->ToggleBipod(); }
 }
 
 void AContactPlayerController::OnInspect()
@@ -1079,7 +1391,7 @@ void AContactPlayerController::RunBenchmark()
 void AContactPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
-	if (IsLocalController()) { RunBenchmark(); }
+	if (IsLocalController()) { RunBenchmark(); PollMatchEntryUi(); }
 	if (IsLocalController() && FParse::Param(FCommandLine::Get(), TEXT("ContactFeedbackDemo")))
 	{
 		// Development: raise the hit marker and a hit from the right every 0.3 s, to look at the screen feedback in a still.
@@ -1140,12 +1452,26 @@ void AContactPlayerController::PlayerTick(float DeltaTime)
 void AContactPlayerController::OnInteract()
 {
 	if (ContactUI::IsVehicleMenuOpen()) { ContactUI::CloseVehicleMenu(this); return; }
-	if (ContactUI::IsPauseOpen() || ContactUI::IsDeployOpen() || ContactUI::IsMapOpen()) { return; }
+	if (ContactUI::IsPauseOpen() || ContactUI::IsDeployOpen() || ContactUI::IsMapOpen() || ContactUI::IsMapVoteOpen()) { return; }
 	// Local menu for a nearby vehicle: Get in / Take Build / Take Ammo. Exit when already aboard still goes straight to the server.
 	if (IsLocalController() && !Cast<AContactVehicle>(GetPawn()))
 	{
 		if (AContactSoldier* Foot = Cast<AContactSoldier>(GetPawn()))
 		{
+			// Training Range: whatever is being looked at in the armory.
+			if (const AContactTrainingRange* Range = AContactTrainingRange::Find(GetWorld()))
+			{
+				FVector Eye; FRotator Look;
+				GetPlayerViewPoint(Eye, Look);
+				const int32 Item = Range->ItemInView(Eye, Look.Vector());
+				if (Item != INDEX_NONE)
+				{
+					if (Range->GetItems()[Item].Type == EContactRangeItem::Roles) { ContactUI::ToggleDeploy(this); }
+					else { ServerUseArmory(Item); }
+					return;
+				}
+			}
+
 			// Ammo crate within reach: take rounds from it (no menu).
 			AContactBuiltPiece* Crate = nullptr; float BestCrate = ContactBuild::PlaceReachCm;
 			for (TActorIterator<AContactBuiltPiece> It(GetWorld()); It; ++It)
@@ -1155,6 +1481,27 @@ void AContactPlayerController::OnInteract()
 				if (D < BestCrate) { BestCrate = D; Crate = *It; }
 			}
 			if (Crate && Foot->Build) { Foot->Build->RequestTakeCrateAmmo(Crate); return; }
+
+			// Mortar pit within reach: fire a round where you are looking.
+			for (TActorIterator<AContactBuiltPiece> It(GetWorld()); It; ++It)
+			{
+				if (!It->IsMortar() || FVector::Dist(Foot->GetActorLocation(), It->GetActorLocation()) > 500.f || !Foot->Build) { continue; }
+				FVector Eye; FRotator Look;
+				GetPlayerViewPoint(Eye, Look);
+				FHitResult Hit;
+				FCollisionQueryParams Q(SCENE_QUERY_STAT(MortarAim), false, Foot);
+				const FVector End = Eye + Look.Vector() * 150000.0;
+				const FVector Target = GetWorld()->LineTraceSingleByChannel(Hit, Eye, End, ECC_Visibility, Q) ? Hit.ImpactPoint : End;
+				Foot->Build->RequestFireMortar(*It, Target);
+				return;
+			}
+
+			// Building door within reach: open / close (before the vehicle menu so F at a doorway always works).
+			if (AContactInteractiveDoor* Door = AContactInteractiveDoor::FindNearest(GetWorld(), Foot->GetActorLocation()))
+			{
+				ServerToggleDoor(Door);
+				return;
+			}
 
 			AContactVehicle* Nearest = nullptr; float Best = 350.f;
 			bool bAboard = false;
@@ -1180,6 +1527,19 @@ void AContactPlayerController::ServerEnterVehicle_Implementation(AContactVehicle
 	Vehicle->TryEnter(Me);
 }
 
+void AContactPlayerController::ServerUseArmory_Implementation(int32 Item)
+{
+	if (AContactTrainingRange* Range = AContactTrainingRange::Find(GetWorld())) { Range->Use(Cast<AContactSoldier>(GetPawn()), Item); }
+}
+
+void AContactPlayerController::ServerToggleDoor_Implementation(AContactInteractiveDoor* Door)
+{
+	AContactCharacter* Me = Cast<AContactCharacter>(GetPawn());
+	if (!Me || !Door) { return; }
+	if (FVector::Dist(Me->GetActorLocation(), Door->GetHandleLocation()) > AContactInteractiveDoor::ReachCm + 40.f) { return; }
+	Door->ServerToggle();
+}
+
 void AContactPlayerController::ServerInteract_Implementation()
 {
 	if (AContactVehicle* Driven = Cast<AContactVehicle>(GetPawn()))
@@ -1189,6 +1549,11 @@ void AContactPlayerController::ServerInteract_Implementation()
 	}
 	AContactCharacter* Me = Cast<AContactCharacter>(GetPawn());
 	if (!Me) { return; }
+	if (AContactInteractiveDoor* Door = AContactInteractiveDoor::FindNearest(GetWorld(), Me->GetActorLocation()))
+	{
+		Door->ServerToggle();
+		return;
+	}
 	AContactVehicle* Nearest = nullptr;
 	float Best = 350.f;   // cm from the vehicle's hull, not from its centre: a semi's cab is 7 m from the middle of the truck
 	for (TActorIterator<AContactVehicle> It(GetWorld()); It; ++It)
@@ -1215,12 +1580,13 @@ void AContactPlayerController::OnBuildPrev()
 
 void AContactPlayerController::OnPause()
 {
+	if (ContactUI::IsMapVoteOpen()) { return; }   // stay on the ballot until it resolves
 	if (ContactUI::IsMapOpen()) { ContactUI::CloseMap(this); return; }
 	if (ContactUI::IsDeployOpen()) { ContactUI::CloseDeploy(this); return; }   // Esc backs out of the loadout screen first
 	ContactUI::TogglePause(this);
 }
 
-void AContactPlayerController::OnLoadout() { if (!ContactUI::IsPauseOpen() && !ContactUI::IsMapOpen()) { ContactUI::ToggleDeploy(this); } }
+void AContactPlayerController::OnLoadout() { if (!ContactUI::IsPauseOpen() && !ContactUI::IsMapOpen() && !ContactUI::IsMapVoteOpen()) { ContactUI::ToggleDeploy(this); } }
 
 void AContactPlayerController::OnMap()
 {
@@ -1289,5 +1655,205 @@ void AContactPlayerController::EnterVehicleFromCommandLine()
 		}
 		UE_LOG(LogContact, Warning, TEXT("CONTACT: -ContactEnterVehicle: no vehicle '%s' in this level"), *Slug);
 	}), Delay, false);
+}
+
+// -ContactBreachHouse [-ContactBreachNow]: stand inside the nearest house and look at an exterior wall.
+// With ContactBreachNow a blast opens that wall a few seconds later so a screenshot can show the interior after the breach.
+void AContactPlayerController::BreachHouseFromCommandLine()
+{
+	if (!IsLocalController() || !FParse::Param(FCommandLine::Get(), TEXT("ContactBreachHouse"))) { return; }
+	FTimerHandle H;
+	GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		APawn* Me = GetPawn();
+		UWorld* World = GetWorld();
+		if (!Me || !World) { return; }
+		AContactProcBuilding* House = nullptr;
+		float Best = 1.e12f;
+		for (TActorIterator<AContactProcBuilding> It(World); It; ++It)
+		{
+			const float D = FVector::DistSquared(It->GetActorLocation(), FVector(4200.f, -3600.f, 0.f));
+			if (D < Best) { Best = D; House = *It; }
+		}
+		if (!House) { UE_LOG(LogContact, Warning, TEXT("CONTACT: -ContactBreachHouse: no house")); return; }
+		if (ContactUI::IsDeployOpen()) { ContactUI::CloseDeploy(this); }
+		if (ContactUI::IsPauseOpen()) { ContactUI::ClosePause(this); }
+		if (ContactUI::IsMapOpen()) { ContactUI::CloseMap(this); }
+		if (ContactUI::IsMapVoteOpen()) { ContactUI::CloseMapVote(this); }
+		OnAimStarted();
+		FVector Look = House->GetActorForwardVector();
+		Look.Z = 0.f;
+		if (!Look.Normalize()) { Look = FVector::ForwardVector; }
+		FVector Inside = House->GetActorLocation() + FVector(0.f, 0.f, 140.f) - Look * 40.f;
+		FRotator Face = Look.Rotation();
+		Me->SetActorLocationAndRotation(Inside, Face, false, nullptr, ETeleportType::TeleportPhysics);
+		SetControlRotation(FRotator(-4.f, Face.Yaw, 0.f));
+		if (UPointLightComponent* Fill = NewObject<UPointLightComponent>(Me))
+		{
+			Fill->SetupAttachment(Me->GetRootComponent());
+			Fill->SetRelativeLocation(FVector(40.f, 0.f, 70.f));
+			Fill->SetIntensityUnits(ELightUnits::Candelas);
+			Fill->SetIntensity(900.f);
+			Fill->SetAttenuationRadius(2200.f);
+			Fill->SetCastShadows(false);
+			Fill->RegisterComponent();
+		}
+
+		int32 Exterior = 0, Partitions = 0;
+		for (TActorIterator<AContactDestructible> It(World); It; ++It)
+		{
+			if (!House->OwnsWallPanel(*It) && It->GetOwner() != House) { continue; }
+			if (It->CellCm.Y >= 18.f) { ++Exterior; } else { ++Partitions; }
+		}
+		FHitResult Hit;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(ContactBreachTrace), true, Me);
+		FVector TraceStart = Inside + FVector(0.f, 0.f, 30.f);
+		bool bHit = World->LineTraceSingleByChannel(Hit, TraceStart, TraceStart + Look * 900.f, ECC_Visibility, Q);
+		AContactDestructible* Wall = bHit ? Cast<AContactDestructible>(Hit.GetActor()) : nullptr;
+		if (FParse::Param(FCommandLine::Get(), TEXT("ContactBreachPartition")))
+		{
+			AContactDestructible* Partition = nullptr;
+			float BestPart = 1.e12f;
+			for (TActorIterator<AContactDestructible> It(World); It; ++It)
+			{
+				if (!House->OwnsWallPanel(*It) && It->GetOwner() != House) { continue; }
+				if (It->CellCm.Y >= 18.f) { continue; }
+				const float D = FVector::DistSquared(It->GetActorLocation(), House->GetActorLocation());
+				if (D < BestPart) { BestPart = D; Partition = *It; }
+			}
+			if (Partition)
+			{
+				const FVector FaceN = Partition->GetActorTransform().GetUnitAxis(EAxis::Y);
+				Inside = Partition->GetActorLocation() - FaceN * 140.f + FVector(0.f, 0.f, 40.f);
+				Look = FaceN;
+				Look.Z = 0.f;
+				Look.Normalize();
+				Face = Look.Rotation();
+				Me->SetActorLocationAndRotation(Inside, Face, false, nullptr, ETeleportType::TeleportPhysics);
+				SetControlRotation(FRotator(-4.f, Face.Yaw, 0.f));
+				TraceStart = Inside + FVector(0.f, 0.f, 30.f);
+				bHit = World->LineTraceSingleByChannel(Hit, TraceStart, TraceStart + Look * 400.f, ECC_Visibility, Q);
+				Wall = bHit ? Cast<AContactDestructible>(Hit.GetActor()) : Partition;
+				UE_LOG(LogContact, Display, TEXT("CONTACT partition target %s hit %s"), *Partition->GetName(), bHit && Hit.GetActor() ? *Hit.GetActor()->GetName() : TEXT("none"));
+			}
+		}
+		if (Wall)
+		{
+			// Stand close enough to the struck wall that the interior plaster fills the screenshot.
+			FVector Away = -Look;
+			Away.Z = 0.f;
+			Inside = Hit.ImpactPoint + Away * 115.f;
+			Inside.Z = House->GetActorLocation().Z + 155.f;
+			Face = Look.Rotation();
+			Me->SetActorLocationAndRotation(Inside, Face, false, nullptr, ETeleportType::TeleportPhysics);
+			SetControlRotation(FRotator(-6.f, Face.Yaw, 0.f));
+			// Keep the screenshot on the same interior face. A blast beside the pawn otherwise shoves the view off the wall.
+			const FVector HoldAt = Inside;
+			const FRotator HoldLook(-6.f, Face.Yaw, 0.f);
+			FTimerHandle Hold;
+			GetWorldTimerManager().SetTimer(Hold, FTimerDelegate::CreateWeakLambda(this, [this, HoldAt, HoldLook]()
+			{
+				if (APawn* Held = GetPawn())
+				{
+					Held->SetActorLocationAndRotation(HoldAt, HoldLook, false, nullptr, ETeleportType::TeleportPhysics);
+					SetControlRotation(HoldLook);
+				}
+			}), 0.05f, true);
+		}
+		if (UProceduralMeshComponent* Liner = House->FindComponentByClass<UProceduralMeshComponent>())
+		{
+			TArray<UProceduralMeshComponent*> Meshes;
+			House->GetComponents<UProceduralMeshComponent>(Meshes);
+			for (UProceduralMeshComponent* M : Meshes)
+			{
+				if (M && M->GetName().Contains(TEXT("InteriorLiner")))
+				{
+					UE_LOG(LogContact, Display, TEXT("CONTACT liner vis %d hidden %d mat %s tris %d"),
+						M->IsVisible() ? 1 : 0, M->bHiddenInGame ? 1 : 0,
+						*GetNameSafe(M->GetMaterial(0)), House->GetInteriorLinerTriangleCount());
+					M->SetVisibility(true);
+				}
+			}
+		}
+		UE_LOG(LogContact, Display, TEXT("CONTACT: house %s at %s interior liner %d tris, %d exterior panels, %d partitions; look-trace hit %s (%s) at %.0f cm owner %s owns %d hitLoc %s pawn %s"),
+			*House->GetName(), *House->GetActorLocation().ToCompactString(),
+			House->GetInteriorLinerTriangleCount(), Exterior, Partitions,
+			bHit && Hit.GetActor() ? *Hit.GetActor()->GetName() : TEXT("nothing"),
+			bHit && Hit.GetComponent() ? *Hit.GetComponent()->GetName() : TEXT("-"),
+			bHit ? Hit.Distance : -1.f,
+			Wall && Wall->GetOwner() ? *Wall->GetOwner()->GetName() : TEXT("none"),
+			Wall && House->OwnsWallPanel(Wall) ? 1 : 0,
+			bHit ? *Hit.ImpactPoint.ToCompactString() : TEXT("-"),
+			*Me->GetActorLocation().ToCompactString());
+		{
+			TArray<AContactDestructible*> Panels;
+			for (TActorIterator<AContactDestructible> It(World); It; ++It)
+			{
+				if (!House->OwnsWallPanel(*It) && It->GetOwner() != House) { continue; }
+				if (It->CellCm.Y >= 18.f) { Panels.Add(*It); }
+			}
+			int32 NearHouse = 0, FarHouse = 0, Stacked = 0;
+			const FVector HouseLoc = House->GetActorLocation();
+			UE_LOG(LogContact, Display, TEXT("CONTACT house full loc %s"), *HouseLoc.ToString());
+			for (AContactDestructible* Panel : Panels)
+			{
+				if (!Panel) { continue; }
+				float Nearest = 1.e9f;
+				FString NearName = TEXT("-");
+				int32 NearCount = 0;
+				for (AContactDestructible* Other : Panels)
+				{
+					if (!Other || Other == Panel) { continue; }
+					const float Dist = FVector::Dist(Other->GetActorLocation(), Panel->GetActorLocation());
+					if (Dist < Nearest) { Nearest = Dist; NearName = Other->GetName(); }
+					if (Dist < 80.f) { ++NearCount; }
+				}
+				const float FromHouse = FVector::Dist2D(Panel->GetActorLocation(), HouseLoc);
+				if (FromHouse < 1200.f) { ++NearHouse; } else { ++FarHouse; }
+				if (NearCount > 0) { ++Stacked; }
+				UE_LOG(LogContact, Display, TEXT("CONTACT wallpanel %s loc %s fromHouse %.0f size %.0fx%.0fx%.0f grid %dx%d alive %d nearest %s %.1f cm stack %d owner %s"),
+					*Panel->GetName(), *Panel->GetActorLocation().ToCompactString(), FromHouse,
+					Panel->Grid.X * Panel->CellCm.X, Panel->CellCm.Y, Panel->Grid.Z * Panel->CellCm.Z,
+					Panel->Grid.X, Panel->Grid.Z, Panel->GetAliveCount(),
+					*NearName, Nearest, NearCount, Panel->GetOwner() ? *Panel->GetOwner()->GetName() : TEXT("none"));
+			}
+			UE_LOG(LogContact, Display, TEXT("CONTACT wallpanel summary nearHouse %d farHouse %d stacked %d of %d"), NearHouse, FarHouse, Stacked, Panels.Num());
+		}
+
+		if (FParse::Param(FCommandLine::Get(), TEXT("ContactBreachNow")) && Wall)
+		{
+			const FVector HitPt = Hit.ImpactPoint;
+			FTimerHandle Blast;
+			GetWorldTimerManager().SetTimer(Blast, FTimerDelegate::CreateWeakLambda(this, [this, House, Wall, HitPt]()
+			{
+				if (!House || !Wall) { return; }
+				const int32 AliveBefore = Wall->GetAliveCount();
+				const int32 LinerBefore = House->GetInteriorLinerTriangleCount();
+				const int32 Lost = Wall->ApplyBlast(HitPt, 180.f, 1.6f * 4.184e6f);
+				House->RefreshInteriorLiner();
+				int32 MidAlive = 0, MidTotal = 0;
+				for (int32 Z = 0; Z < Wall->Grid.Z; ++Z) { for (int32 X = 0; X < Wall->Grid.X; ++X) { ++MidTotal; MidAlive += Wall->IsCellAlive(X, 0, Z) ? 1 : 0; } }
+				UE_LOG(LogContact, Display, TEXT("CONTACT: house breach lost %d cells (%d left of %d); liner %d -> %d; wall thick %.1f owner %s mid-alive %d/%d"),
+					Lost, Wall->GetAliveCount(), AliveBefore, LinerBefore, House->GetInteriorLinerTriangleCount(),
+					Wall->CellCm.Y, Wall->GetOwner() ? *Wall->GetOwner()->GetName() : TEXT("none"), MidAlive, MidTotal);
+			}), 5.0f, false);
+		}
+		if (FParse::Param(FCommandLine::Get(), TEXT("ContactBreachShots")) && Wall)
+		{
+			const int32 AliveBefore = Wall->GetAliveCount();
+			const int32 LinerBefore = House->GetInteriorLinerTriangleCount();
+			FTimerHandle Shots;
+			GetWorldTimerManager().SetTimer(Shots, FTimerDelegate::CreateWeakLambda(this, [this, House, Wall, AliveBefore, LinerBefore]()
+			{
+				OnAimStarted();
+				OnFire();
+				if (House && Wall)
+				{
+					UE_LOG(LogContact, Display, TEXT("CONTACT: house rifle alive %d/%d liner %d (was %d/%d)"),
+						Wall->GetAliveCount(), AliveBefore, House->GetInteriorLinerTriangleCount(), AliveBefore, LinerBefore);
+				}
+			}), 0.08f, true, 0.4f);
+		}
+	}), 2.5f, false);
 }
 

@@ -61,6 +61,12 @@ namespace ContactModels
 	CONTACTSYSTEMS_API FVector RpgLeftGrip();
 	CONTACTSYSTEMS_API FVector RpgMuzzle();
 	CONTACTSYSTEMS_API FVector RpgOptic();
+	/** Single-shot 40 mm grenade launcher with a stock and a ladder sight (origin at the top of the pistol grip, +X forward). */
+	CONTACTSYSTEMS_API FContactMeshKit BuildGrenadeLauncher();
+	CONTACTSYSTEMS_API FVector LauncherRightGrip();
+	CONTACTSYSTEMS_API FVector LauncherLeftGrip();
+	CONTACTSYSTEMS_API FVector LauncherMuzzle();
+	CONTACTSYSTEMS_API FVector LauncherSight();
 	/** Cargo truck body (origin at the centre of the chassis floor, +X forward) and one wheel (axis Y, origin at hub). */
 	CONTACTSYSTEMS_API FContactMeshKit BuildTruckBody();
 	CONTACTSYSTEMS_API FContactMeshKit BuildWheel(double Radius, double Width);
